@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { IMG } from "../api";
-import { useFlowField } from "../lib/flow";
+import { useEmbers } from "../lib/embers";
 import { useHype } from "../store";
 import type { Media, Provider, Screen } from "../types";
 
@@ -24,19 +24,21 @@ export const I = {
 };
 
 // ─── Logo ───────────────────────────────────────────────────────────────────
-export function Logo({ size = 28, animate = false, style }: { size?: number; animate?: boolean; style?: CSSProperties }) {
+/** Logo. Con `ignite`, las letras se encienden una a una como un neón y al final salta la chispa. */
+export function Logo({ size = 28, ignite = false, style }: { size?: number; ignite?: boolean; style?: CSSProperties }) {
   return (
-    <span className={`logo${animate ? " a-drop" : ""}`} style={{ fontSize: size, ...style }} aria-label="HYPE">
-      HYPE<span className={`spark${animate ? " a-spark" : ""}`} aria-hidden />
+    <span className={`logo${ignite ? " ignite" : ""}`} style={{ fontSize: size, ...style }} aria-label="HYPE">
+      {ignite ? "HYPE".split("").map((l, i) => <span key={i} className="ign" style={{ animationDelay: `${0.35 + i * 0.22}s` }} aria-hidden>{l}</span>) : "HYPE"}
+      <span className={`spark${ignite ? " a-spark" : ""}`} aria-hidden />
     </span>
   );
 }
 
-// ─── Fondo vivo ─────────────────────────────────────────────────────────────
-export function LiveBg({ count = 12 }: { count?: number }) {
+// ─── Brasas de fondo ────────────────────────────────────────────────────────
+export function Embers({ count = 50 }: { count?: number }) {
   const cv = useRef<HTMLCanvasElement | null>(null);
   const zone = useRef<HTMLElement | null>(null);
-  useFlowField(cv, zone, { hot: "#ff5a1f", cold: "#fff3ec" }, count);
+  useEmbers(cv, zone, count);
   return <canvas ref={el => { cv.current = el; zone.current = el?.parentElement ?? null; }} className="live" aria-hidden />;
 }
 

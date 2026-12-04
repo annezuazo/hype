@@ -8,7 +8,12 @@ Guarda las series y pelis que te dan hype. HYPE te dice **dónde verlas en Espa�
 - **Radar:** lo que has guardado, ordenado por lo que ya se puede ver. Al abrir la app comprueba si algo ha llegado a una plataforma y te avisa: "¡HYPE! Ya está".
 - **Tú:** tus plataformas, instalar la app y créditos de datos.
 
-App web instalable (PWA) con React + Vite. Los datos vienen de **TMDB** y la disponibilidad en plataformas, de **JustWatch** (a través de TMDB).
+App web instalable (PWA) con React + Vite, con su web de presentación:
+
+- **En el móvil** (o instalada), el enlace abre directamente la app.
+- **En el ordenador**, `/` es la web de presentación (ES/EUS) con la app funcionando dentro del móvil, y `/app` abre la app en un marco de móvil.
+
+ Los datos vienen de **TMDB** y la disponibilidad en plataformas, de **JustWatch** (a través de TMDB).
 
 > Sin clave de TMDB la app funciona en **modo demo**, con títulos inventados y un aviso arriba.
 
@@ -47,7 +52,8 @@ src/demo.ts            datos de ejemplo inventados (modo demo)
 src/store.tsx          estado: plataformas, radar, navegación, avisos, comprobar llegadas
 src/screens/           Onboarding, Home (Inicio y Buscar), Detalle, More (¿Qué vemos?, Radar, Tú)
 src/components/ui.tsx  logo, pósters, plataformas, pestañas, avisos
-src/lib/flow.ts        fondo de líneas vivas de la bienvenida
+src/lib/embers.ts      brasas de fondo (bienvenida y web)
+src/landing/           web de presentación: Landing.tsx, landing.css, i18n.ts (ES/EUS), effects.ts
 ```
 
 ## Créditos obligatorios (ya incluidos en la pantalla "Tú")
@@ -61,4 +67,3 @@ src/lib/flow.ts        fondo de líneas vivas de la bienvenida
 1. **Cuentas** (Supabase, como en PILLA): el radar se guarda en la nube y se ve en todos tus dispositivos.
 2. **Avisos con la app cerrada:** un proceso diario en el servidor que revisa los radares y manda notificaciones push.
 3. **Modo pareja o cuadrilla:** cada uno vota y sale lo que os gusta a todos.
-4. **Web de presentación** para el ordenador, como la de PILLA.

@@ -106,7 +106,19 @@ input, button { font: inherit; color: inherit; }
 @keyframes pulse { 50% { box-shadow: 0 0 1.1em #ffb347, 0 0 2em rgba(255, 61, 110, .7); } }
 .a-drop { animation: drop .9s .15s cubic-bezier(.3, 1.4, .45, 1) both; }
 .a-rise { animation: rise .7s cubic-bezier(.2, .8, .2, 1) both; }
-.a-spark { animation: spark .6s 1s cubic-bezier(.3, 1.6, .5, 1) both, pulse 2.6s 2s ease-in-out infinite; }
+.a-spark { animation: spark .6s 1.35s cubic-bezier(.3, 1.6, .5, 1) both, pulse 2.6s 2.2s ease-in-out infinite; }
+/* Letras que se encienden como un neón (con un par de parpadeos) */
+@keyframes ignite {
+  0% { color: rgba(255, 243, 236, .07); text-shadow: none; }
+  30% { color: #fff3ec; text-shadow: 0 0 .25em rgba(255, 106, 26, .9), 0 0 .7em rgba(255, 61, 110, .5); }
+  42% { color: rgba(255, 243, 236, .25); text-shadow: none; }
+  56% { color: #fff3ec; text-shadow: 0 0 .25em rgba(255, 106, 26, .9), 0 0 .7em rgba(255, 61, 110, .5); }
+  64% { color: rgba(255, 243, 236, .55); text-shadow: 0 0 .1em rgba(255, 106, 26, .4); }
+  100% { color: #fff3ec; text-shadow: 0 0 .2em rgba(255, 106, 26, .55), 0 0 .6em rgba(255, 61, 110, .25); }
+}
+@keyframes breathe { 50% { text-shadow: 0 0 .3em rgba(255, 106, 26, .8), 0 0 .9em rgba(255, 61, 110, .4); } }
+.ign { display: inline-block; color: rgba(255, 243, 236, .07); animation: ignite .9s ease-out both, breathe 3.2s 2.4s ease-in-out infinite; }
+.a-glow { animation: rise .8s cubic-bezier(.2, .8, .2, 1) both; }
 .live { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {

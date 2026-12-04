@@ -2,35 +2,22 @@ import { useEffect, useState } from "react";
 import { platforms } from "../api";
 import { useHype } from "../store";
 import type { Provider } from "../types";
-import { DemoNote, I, LiveBg, Logo, ProviderBadge } from "../components/ui";
+import { DemoNote, Embers, I, Logo, ProviderBadge } from "../components/ui";
 
 export function Bienvenida() {
   const { go } = useHype();
-  const points = [
-    { icon: I.search, text: "Busca cualquier serie o peli y mira dónde verla" },
-    { icon: I.flame, text: "Guarda lo que te da hype en tu radar" },
-    { icon: I.check, text: "Te avisamos en cuanto llega a tus plataformas" },
-  ];
   return (
-    <div className="screen" style={{ padding: "0 24px", overflow: "hidden" }}>
-      <LiveBg />
-      <div style={{ marginTop: 90, position: "relative" }}>
-        <Logo size={64} animate />
-        <p className="a-rise" style={{ animationDelay: "1.1s", font: "700 26px/1.15 var(--display)", letterSpacing: "-.03em", margin: "26px 0 0", maxWidth: 300 }}>
-          Lo que te da hype, en cuanto llega<span style={{ color: "var(--flash)" }}>.</span>
+    <div className="screen" style={{ padding: "0 26px", overflow: "hidden" }}>
+      <Embers />
+      {/* Resplandor de hoguera desde abajo */}
+      <div aria-hidden style={{ position: "absolute", left: "-20%", right: "-20%", bottom: "-30%", height: "70%", background: "radial-gradient(closest-side, rgba(255,90,31,.32), rgba(255,61,110,.12) 55%, transparent)", pointerEvents: "none" }} />
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", textAlign: "center", position: "relative", paddingBottom: 40 }}>
+        <Logo size={78} ignite />
+        <p className="a-glow" style={{ animationDelay: "2s", font: "700 24px/1.2 var(--display)", letterSpacing: "-.03em", margin: "30px 0 0", maxWidth: 290, textWrap: "balance" }}>
+          Que no se te escape ni un estreno<span style={{ color: "var(--fire)" }}>.</span>
         </p>
       </div>
-      <div style={{ display: "grid", gap: 12, marginTop: 34, position: "relative" }}>
-        {points.map((p, i) => (
-          <div key={p.text} className="a-rise" style={{ animationDelay: `${1.5 + i * 0.35}s`, display: "flex", gap: 12, alignItems: "center", padding: "12px 14px", borderRadius: 16, background: "rgba(22,19,34,.75)", border: "1px solid var(--line)", backdropFilter: "blur(6px)" }}>
-            <span style={{ width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center", background: "rgba(255,90,31,.18)", color: "var(--fire-2)", flexShrink: 0 }}>
-              <span style={{ width: 18, height: 18, display: "grid" }}>{p.icon}</span>
-            </span>
-            <span style={{ font: "600 14px/1.3 var(--sans)" }}>{p.text}</span>
-          </div>
-        ))}
-      </div>
-      <div className="a-rise" style={{ animationDelay: "2.7s", marginTop: "auto", paddingBottom: "calc(30px + env(safe-area-inset-bottom))", position: "relative" }}>
+      <div className="a-glow" style={{ animationDelay: "2.5s", paddingBottom: "calc(30px + env(safe-area-inset-bottom))", position: "relative" }}>
         <button className="tap btn primary" onClick={() => go("plataformas")} style={{ padding: 19 }}>EMPEZAR</button>
         <div className="muted" style={{ textAlign: "center", font: "500 12px var(--sans)", marginTop: 12 }}>Gratis · Sin anuncios</div>
       </div>
