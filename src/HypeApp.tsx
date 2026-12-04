@@ -1,13 +1,14 @@
 import { useHype } from "./store";
 import type { Screen } from "./types";
 import { Banner, TAB_SCREENS, TabBar } from "./components/ui";
-import { Bienvenida, Plataformas } from "./screens/Onboarding";
+import { Bienvenida, Cuenta, Plataformas } from "./screens/Onboarding";
 import { Buscar, Inicio } from "./screens/Home";
 import { Detalle } from "./screens/Detalle";
 import { Ajustes, QueVemos, Radar } from "./screens/More";
 
 const SCREENS: Record<Screen, () => JSX.Element | null> = {
   bienvenida: Bienvenida,
+  cuenta: Cuenta,
   plataformas: Plataformas,
   inicio: Inicio,
   buscar: Buscar,
@@ -18,8 +19,16 @@ const SCREENS: Record<Screen, () => JSX.Element | null> = {
 };
 
 export function HypeApp({ framed }: { framed: boolean }) {
-  const { screen, showcase } = useHype();
+  const { screen, showcase, authReady } = useHype();
   const Current = SCREENS[screen];
+  // Mientras comprobamos si hay sesión: solo el logo (así no asoma la bienvenida)
+  if (!authReady) {
+    return (
+      <div className="app" style={{ alignItems: "center", justifyContent: "center" }}>
+        <span className="logo" style={{ fontSize: 44 }}>HYPE<span className="spark" /></span>
+      </div>
+    );
+  }
   return (
     <div className="app" style={{ paddingTop: framed ? 34 : "env(safe-area-inset-top)" }}>
       <main key={screen} style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>

@@ -1,3 +1,4 @@
+import { enablePush, disablePush, pushState, sendTestPush, type PushState } from "../lib/push";
 import { useEffect, useState } from "react";
 import { discover, whereToWatch } from "../api";
 import { keyOf, useHype } from "../store";
@@ -184,7 +185,35 @@ export function Radar() {
 // ─── Tú (ajustes) ───────────────────────────────────────────────────────────
 
 export function Ajustes() {
-  const { myPlatforms, platformNames, go, resetAll, radar, notify } = useHype();
+  const { myPlatforms, platformNames, go, resetAll, radar, notify, isCloud, user, cloud, accessToken } = useHype();
+  const [push, setPush] = useState<PushState | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  useEffect(() => { pushState().then(setPush).catch(() => setPush("unsupported")); }, []);
+
+  const togglePush = async () => {
+    if (!cloud || pushBusy) return;
+    setPushBusy(true);
+    try {
+      const next = push === "on" ? await disablePush(cloud) : await enablePush(cloud);
+      setPush(next);
+      if (next === "on") notify({ title: "Avisos activados", text: "Te avisaremos cuando algo de tu radar llegue a tus plataformas." });
+      if (next === "denied") notify({ title: "Avisos bloqueados", text: "Actívalos en Ajustes del iPhone → Notificaciones → HYPE.", ms: 7000 });
+    } catch {
+      notify({ title: "No se ha podido", text: "No hemos podido activar los avisos. Prueba otra vez." });
+    }
+    setPushBusy(false);
+  };
+
+  const testPush = async () => {
+    const token = await accessToken();
+    if (!token) return;
+    try {
+      const r = await sendTestPush(token);
+      notify({ title: "Aviso enviado", text: r.sent ? "Bloquea el móvil: te llegará en unos segundos." : "No hay ningún móvil con avisos activados." });
+    } catch {
+      notify({ title: "No se ha podido", text: "El servidor no ha podido enviar el aviso. Revisa las claves en Vercel." });
+    }
+  };
   const [canInstall, setCanInstall] = useState(install.available());
   const [help, setHelp] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -214,6 +243,47 @@ export function Ajustes() {
           </div>
         )}
 
+        {isCloud && user && (
+          <>
+            <div className="label" style={{ marginBottom: 6 }}>Cuenta</div>
+            <div style={row}>
+              <span style={{ fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user.email}</span>
+              <span style={{ font: "700 12px var(--sans)", color: "var(--low)", flexShrink: 0 }}>● En la nube</span>
+            </div>
+
+            <div className="label" style={{ margin: "22px 0 6px" }}>Avisos en este móvil</div>
+            {push === "needs-install" ? (
+              <div style={{ ...row, display: "block", fontSize: 13.5, lineHeight: 1.5, color: "var(--mid)" }}>
+                Para recibir avisos en el iPhone, primero añade HYPE a tu pantalla de inicio: en Safari, <b style={{ color: "var(--ink)" }}>Compartir</b> → <b style={{ color: "var(--ink)" }}>Añadir a pantalla de inicio</b>. Luego ábrela desde el icono.
+              </div>
+            ) : push === "unsupported" ? (
+              <div style={{ ...row, display: "block", fontSize: 13.5, color: "var(--mid)" }}>Este navegador no admite avisos. En iPhone necesitas iOS 16.4 o más.</div>
+            ) : push === "not-configured" ? (
+              <div style={{ ...row, display: "block", fontSize: 13.5, color: "var(--mid)" }}>Los avisos aún no están configurados en el servidor.</div>
+            ) : push === "denied" ? (
+              <div style={{ ...row, display: "block", fontSize: 13.5, lineHeight: 1.5, color: "var(--mid)" }}>
+                Has bloqueado los avisos. Para activarlos: <b style={{ color: "var(--ink)" }}>Ajustes del iPhone → Notificaciones → HYPE</b> → Permitir notificaciones.
+              </div>
+            ) : (
+              <>
+                <button className="tap" onClick={togglePush} disabled={pushBusy || push === null} role="switch" aria-checked={push === "on"} style={row}>
+                  <span style={{ textAlign: "left" }}>
+                    <span style={{ fontSize: 14, display: "block" }}>Avisarme cuando llegue algo</span>
+                    <span className="muted" style={{ fontSize: 12 }}>Aunque tengas la app cerrada</span>
+                  </span>
+                  <span style={{ width: 50, height: 30, borderRadius: 99, padding: 3, flexShrink: 0, background: push === "on" ? "var(--flame-deep)" : "var(--raised)", transition: "background .2s" }}>
+                    <span style={{ display: "block", width: 24, height: 24, borderRadius: 99, background: "#fff", transform: `translateX(${push === "on" ? 20 : 0}px)`, transition: "transform .2s" }} />
+                  </span>
+                </button>
+                {push === "on" && (
+                  <button className="tap" onClick={testPush} style={{ ...row, color: "var(--fire-2)", font: "700 13px var(--sans)" }}>Enviar un aviso de prueba <span>→</span></button>
+                )}
+              </>
+            )}
+            <div style={{ height: 16 }} />
+          </>
+        )}
+
         <div className="label" style={{ marginBottom: 6 }}>Mis plataformas</div>
         <button className="tap" onClick={() => go("plataformas")} style={row}>
           <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -227,7 +297,9 @@ export function Ajustes() {
         <div className="label" style={{ margin: "22px 0 6px" }}>Tu radar</div>
         <div style={row}><span style={{ fontSize: 14 }}>Títulos guardados</span><b>{radar.length}</b></div>
         <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.5, paddingTop: 4 }}>
-          Comprobamos tu radar cada vez que abres la app. Los avisos con la app cerrada llegarán cuando conectemos las cuentas.
+          {isCloud && user
+            ? "Revisamos tu radar cada día y cada vez que abres la app. Si algo llega a tus plataformas, te avisamos."
+            : "Comprobamos tu radar cada vez que abres la app."}
         </div>
 
         <div className="label" style={{ margin: "26px 0 8px" }}>Datos</div>
@@ -239,7 +311,9 @@ export function Ajustes() {
 
         <button className="tap" onClick={() => (confirm ? resetAll() : setConfirm(true))}
           style={{ width: "100%", marginTop: 26, padding: 14, borderRadius: 14, border: `1px solid ${confirm ? "#ff5a6e" : "var(--line)"}`, color: confirm ? "#ff8a98" : "var(--mid)", font: "700 13px var(--sans)" }}>
-          {confirm ? "Pulsa otra vez para borrarlo todo" : "Borrar mis datos de este móvil"}
+          {isCloud && user
+            ? (confirm ? "Pulsa otra vez para cerrar sesión" : "Cerrar sesión")
+            : (confirm ? "Pulsa otra vez para borrarlo todo" : "Borrar mis datos de este móvil")}
         </button>
       </div>
     </div>

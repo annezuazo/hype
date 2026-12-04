@@ -46,4 +46,4 @@ export interface RadarItem {
   checkedAt?: number;
 }
 
-export type Screen = "bienvenida" | "plataformas" | "inicio" | "buscar" | "detalle" | "quevemos" | "radar" | "ajustes";
+export type Screen = "bienvenida" | "cuenta" | "plataformas" | "inicio" | "buscar" | "detalle" | "quevemos" | "radar" | "ajustes";

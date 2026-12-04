@@ -68,6 +68,29 @@ src/landing/           web de presentación: Landing.tsx, landing.css, i18n.ts (
 - JustWatch como fuente de la disponibilidad en plataformas (también aparece en cada ficha).
 - El uso gratuito de la API de TMDB es **solo para proyectos no comerciales**. Si algún día HYPE gana dinero (anuncios, pagos…), hay que pedir a TMDB una licencia comercial.
 
+## Cuentas y avisos del iPhone
+
+- **Base de datos:** `supabase/schema.sql` (pégalo en Supabase → SQL Editor → Run). Incluye seguridad (cada persona solo ve lo suyo) y los permisos que exige Supabase.
+- **Cuentas:** pantalla "Crea tu cuenta / Entrar". Con sesión, la app entra directa al inicio. Radar y plataformas se guardan en la nube.
+- **Avisos:** en "Tú" → "Avisarme cuando llegue algo". En iPhone hace falta iOS 16.4+ y abrir HYPE desde el icono de la pantalla de inicio.
+- **Revisión diaria:** `api/check-radar.js`, lanzada por Vercel Cron cada día hacia las 18:00–19:00 (hora de España). El plan gratis de Vercel permite una vez al día.
+- **Aviso de prueba:** `api/push-test.js`.
+
+Variables en Vercel (Settings → Environment Variables):
+
+| Nombre | Tipo | Qué es |
+|---|---|---|
+| `TMDB_TOKEN` | Secret | ya la tienes |
+| `VITE_SUPABASE_URL` | Config | Project URL de Supabase |
+| `VITE_SUPABASE_ANON_KEY` | Config | clave anon / publishable |
+| `SUPABASE_SERVICE_ROLE_KEY` | Secret | clave service_role / secret (¡nunca en la app!) |
+| `VITE_VAPID_PUBLIC_KEY` | Config | clave pública de avisos |
+| `VAPID_PRIVATE_KEY` | Secret | clave privada de avisos |
+| `VAPID_SUBJECT` | Config | `mailto:` + tu correo |
+| `CRON_SECRET` | Secret | contraseña larga inventada |
+
+Sin las variables de Supabase, la app sigue funcionando como antes (sin cuentas, todo en el móvil).
+
 ## Siguientes pasos
 
 1. **Cuentas** (Supabase, como en PILLA): el radar se guarda en la nube y se ve en todos tus dispositivos.
