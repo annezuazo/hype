@@ -12,8 +12,9 @@ import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
 
 export function admin() {
-  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const raw = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
+  const url = (raw.match(/https?:\/\/[^/\s]+/) || [])[0];
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   if (!url || !key) return null;
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }

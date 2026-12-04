@@ -5,8 +5,15 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 //   VITE_SUPABASE_ANON_KEY  la clave "anon" / "publishable"
 // Sin ellas, HYPE funciona sin cuentas (todo se guarda solo en el móvil).
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+// Limpia la dirección: si se pegó con "/rest/v1/" u otra cosa detrás, nos quedamos solo con https://xxxx.supabase.co
+export function cleanUrl(raw?: string) {
+  const v = (raw ?? "").trim();
+  if (!v) return undefined;
+  const m = v.match(/https?:\/\/[^/\s]+/);
+  return m ? m[0] : undefined;
+}
+const url = cleanUrl(import.meta.env.VITE_SUPABASE_URL as string | undefined);
+const key = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim();
 
 export const cloud: SupabaseClient | null =
   url && key ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
