@@ -1,0 +1,115 @@
+import { useEffect, useState } from "react";
+import { IMG, details } from "../api";
+import { useHype } from "../store";
+import type { Detail, Provider } from "../types";
+import { I, Poster, ProviderBadge } from "../components/ui";
+
+function ProviderRow({ p, mine }: { p: Provider; mine: boolean }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid var(--line)" }}>
+      <ProviderBadge p={p} size={38} />
+      <span style={{ flex: 1, font: "700 14px var(--sans)" }}>{p.name}</span>
+      {mine && <span style={{ padding: "5px 9px", borderRadius: 8, background: "var(--flash)", color: "var(--on-flash)", font: "800 11px var(--sans)" }}>La tienes</span>}
+    </div>
+  );
+}
+
+export function Detalle() {
+  const { current, back, inRadar, addToRadar, removeFromRadar, myPlatforms, notify } = useHype();
+  const [d, setD] = useState<Detail | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!current) return;
+    setD(null);
+    details(current.type, current.id).then(setD).catch(() => setFailed(true));
+  }, [current]);
+
+  if (!current) return null;
+  const m = d ?? current;
+  const saved = inRadar(m);
+  const backdrop = IMG(d?.backdrop, "w780");
+  const meta = [
+    m.type === "movie" ? "Peli" : "Serie",
+    m.year,
+    d?.runtime && m.type === "movie" ? `${Math.floor(d.runtime / 60)} h ${d.runtime % 60} min` : undefined,
+    d?.seasons ? `${d.seasons} temporada${d.seasons === 1 ? "" : "s"}` : undefined,
+  ].filter(Boolean).join(" · ");
+
+  const toggle = () => {
+    if (saved) {
+      removeFromRadar(m);
+      notify({ title: "Quitada del radar", text: `Ya no seguimos «${m.title}».` });
+    } else addToRadar(m, d?.where.stream ?? []);
+  };
+
+  const stream = d?.where.stream ?? [];
+  const sortedStream = [...stream].sort((a, b) => Number(myPlatforms.includes(b.id)) - Number(myPlatforms.includes(a.id)));
+  const extra = [...(d?.where.rent ?? []), ...(d?.where.buy ?? [])].filter((p, i, arr) => arr.findIndex(x => x.id === p.id) === i && !stream.some(s => s.id === p.id));
+
+  return (
+    <div className="screen">
+      <div className="scroll">
+        <div style={{ position: "relative", minHeight: 230 }}>
+          {backdrop && <img src={backdrop} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.55 }} />}
+          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(18,12,10,.2), var(--bg) 92%)" }} />
+          <button className="tap icon-btn" onClick={back} aria-label="Volver" style={{ position: "absolute", top: 12, left: 12, background: "rgba(18,12,10,.6)", border: 0, zIndex: 2 }}>{I.back}</button>
+          <div style={{ position: "relative", display: "flex", gap: 16, alignItems: "flex-end", padding: "70px 20px 0" }}>
+            <div style={{ width: 112, flexShrink: 0, boxShadow: "0 20px 40px rgba(0,0,0,.5)", borderRadius: 14 }}><Poster m={m} width={112} /></div>
+            <div style={{ minWidth: 0, paddingBottom: 4 }}>
+              <h1 className="h1" style={{ fontSize: 23, lineHeight: 1.08 }}>{m.title}</h1>
+              <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>{meta}</div>
+              {typeof m.rating === "number" && m.rating > 0 && (
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 5, marginTop: 8, font: "800 13px var(--sans)" }}>
+                  <span style={{ width: 14, height: 14, display: "grid", color: "var(--flash)" }}>{I.star}</span>{m.rating.toFixed(1)}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="pad" style={{ marginTop: 18 }}>
+          <button className={`tap btn ${saved ? "ghost" : "primary"}`} onClick={toggle} aria-pressed={saved}>
+            <span style={{ width: 18, height: 18, display: "grid" }}>{saved ? I.check : I.flame}</span>
+            {saved ? "En tu radar" : "Me da HYPE · Añadir al radar"}
+          </button>
+
+          <h2 className="h2" style={{ margin: "26px 0 6px" }}>Dónde verla</h2>
+          {!d && !failed ? (
+            <div className="skel" style={{ height: 110 }} />
+          ) : sortedStream.length ? (
+            <div>{sortedStream.map(p => <ProviderRow key={p.id} p={p} mine={myPlatforms.includes(p.id)} />)}</div>
+          ) : (
+            <div style={{ padding: 14, borderRadius: 16, background: "var(--card)", border: "1px solid var(--line)", fontSize: 14 }}>
+              <b>Aún no se puede ver en streaming en España.</b>
+              <div className="muted" style={{ marginTop: 4 }}>{saved ? "La tienes en tu radar: te avisamos cuando llegue." : "Añádela a tu radar y te avisamos cuando llegue."}</div>
+            </div>
+          )}
+          {extra.length > 0 && (
+            <div style={{ marginTop: 14 }}>
+              <div className="label" style={{ marginBottom: 8 }}>De alquiler o compra</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{extra.map(p => <ProviderBadge key={p.id} p={p} size={34} />)}</div>
+            </div>
+          )}
+          <div style={{ marginTop: 10, font: "500 11.5px var(--sans)", color: "var(--low)" }}>
+            Disponibilidad en España: JustWatch
+            {d?.where.link && <> · <a href={d.where.link} target="_blank" rel="noopener noreferrer" style={{ color: "var(--fire-2)" }}>ver todas las opciones</a></>}
+          </div>
+
+          {d && d.genres.length > 0 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 24 }}>{d.genres.map(g => <span key={g} className="chip" style={{ padding: "6px 11px", fontSize: 12 }}>{g}</span>)}</div>
+          )}
+          {m.overview && <p style={{ margin: "16px 0 0", fontSize: 15, lineHeight: 1.55, color: "var(--mid)" }}>{m.overview}</p>}
+          {d && d.cast.length > 0 && (
+            <div style={{ marginTop: 18, paddingBottom: 30 }}>
+              <div className="label" style={{ marginBottom: 6 }}>Reparto</div>
+              <div style={{ fontSize: 14 }}>{d.cast.join(" · ")}</div>
+            </div>
+          )}
+          {failed && <div className="muted" style={{ padding: "20px 0" }}>No hemos podido cargar la ficha. Revisa la conexión.</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+

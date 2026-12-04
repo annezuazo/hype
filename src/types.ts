@@ -1,0 +1,49 @@
+export type MediaType = "movie" | "tv";
+
+export interface Media {
+  id: number;
+  type: MediaType;
+  title: string;
+  year?: string;
+  poster?: string | null;
+  backdrop?: string | null;
+  overview?: string;
+  rating?: number;
+  genreIds?: number[];
+}
+
+export interface Provider {
+  id: number;
+  name: string;
+  logo?: string | null;
+}
+
+export interface WhereToWatch {
+  stream: Provider[]; // incluido en la suscripción (o gratis / con anuncios)
+  rent: Provider[];
+  buy: Provider[];
+  link?: string;
+}
+
+export interface Detail extends Media {
+  genres: string[];
+  runtime?: number; // minutos (pelis)
+  seasons?: number; // series
+  status?: string;
+  cast: string[];
+  where: WhereToWatch;
+}
+
+export interface RadarItem {
+  id: number;
+  type: MediaType;
+  title: string;
+  year?: string;
+  poster?: string | null;
+  addedAt: number;
+  /** plataformas de streaming donde estaba la última vez que miramos */
+  seen: number[];
+  checkedAt?: number;
+}
+
+export type Screen = "bienvenida" | "plataformas" | "inicio" | "buscar" | "detalle" | "quevemos" | "radar" | "ajustes";
