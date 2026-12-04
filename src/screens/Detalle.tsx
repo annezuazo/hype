@@ -1,21 +1,32 @@
 import { useEffect, useState } from "react";
-import { IMG, details } from "../api";
+import { IMG, cleanProviders, details, providerLink } from "../api";
 import { useHype } from "../store";
 import type { Detail, Provider } from "../types";
 import { I, Poster, ProviderBadge } from "../components/ui";
 
-function ProviderRow({ p, mine }: { p: Provider; mine: boolean }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid var(--line)" }}>
+function ProviderRow({ p, mine, href }: { p: Provider; mine: boolean; href?: string }) {
+  const body = (
+    <>
       <ProviderBadge p={p} size={38} />
-      <span style={{ flex: 1, font: "700 14px var(--sans)" }}>{p.name}</span>
-      {mine && <span style={{ padding: "5px 9px", borderRadius: 8, background: "var(--flash)", color: "var(--on-flash)", font: "800 11px var(--sans)" }}>La tienes</span>}
-    </div>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", font: "700 14px var(--sans)" }}>{p.name}</span>
+        {mine && <span style={{ display: "inline-block", marginTop: 4, padding: "3px 7px", borderRadius: 6, background: "var(--flash)", color: "var(--on-flash)", font: "800 10.5px var(--sans)" }}>La tienes</span>}
+      </span>
+      {href && (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "8px 12px", borderRadius: 10, background: mine ? "var(--flame-deep)" : "rgba(255,243,236,.08)", color: "#fff", font: "800 12px var(--sans)", whiteSpace: "nowrap" }}>
+          Ver <span aria-hidden>↗</span>
+        </span>
+      )}
+    </>
   );
+  const style = { display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid var(--line)", color: "inherit", textDecoration: "none" } as const;
+  return href
+    ? <a href={href} target="_blank" rel="noopener noreferrer" style={style} aria-label={`Ver en ${p.name}`}>{body}</a>
+    : <div style={style}>{body}</div>;
 }
 
 export function Detalle() {
-  const { current, back, inRadar, addToRadar, removeFromRadar, myPlatforms, notify } = useHype();
+  const { current, back, inRadar, addToRadar, removeFromRadar, myPlatforms, notify, showcase } = useHype();
   const [d, setD] = useState<Detail | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -43,7 +54,7 @@ export function Detalle() {
     } else addToRadar(m, d?.where.stream ?? []);
   };
 
-  const stream = d?.where.stream ?? [];
+  const stream = showcase ? cleanProviders(d?.where.stream ?? []) : d?.where.stream ?? [];
   const sortedStream = [...stream].sort((a, b) => Number(myPlatforms.includes(b.id)) - Number(myPlatforms.includes(a.id)));
   const extra = [...(d?.where.rent ?? []), ...(d?.where.buy ?? [])].filter((p, i, arr) => arr.findIndex(x => x.id === p.id) === i && !stream.some(s => s.id === p.id));
 
@@ -78,7 +89,7 @@ export function Detalle() {
           {!d && !failed ? (
             <div className="skel" style={{ height: 110 }} />
           ) : sortedStream.length ? (
-            <div>{sortedStream.map(p => <ProviderRow key={p.id} p={p} mine={myPlatforms.includes(p.id)} />)}</div>
+            <div>{sortedStream.map(p => <ProviderRow key={p.id} p={p} mine={myPlatforms.includes(p.id)} href={showcase ? providerLink(p, m.title, d?.where.link) : undefined} />)}</div>
           ) : (
             <div style={{ padding: 14, borderRadius: 16, background: "var(--card)", border: "1px solid var(--line)", fontSize: 14 }}>
               <b>Aún no se puede ver en streaming en España.</b>

@@ -89,6 +89,10 @@ input, button { font: inherit; color: inherit; }
 .banner { position: absolute; left: 10px; right: 10px; z-index: 40; display: flex; gap: 12px; align-items: flex-start; padding: 13px 14px; border-radius: 20px; background: #fff3ec; color: #1c100b; box-shadow: 0 18px 40px rgba(0, 0, 0, .45); text-align: left; animation: banner .7s cubic-bezier(.2, 1.25, .4, 1); }
 .banner .ico { width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; background: var(--bg); display: grid; place-items: center; font: 900 12px var(--display); color: #fff; position: relative; }
 .banner .ico::after { content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--flash); }
+.banner .banner-app { width: 36px; height: 36px; flex-shrink: 0; border-radius: 9px; }
+.banner .banner-thumb { width: 40px; flex-shrink: 0; }
+.banner .banner-thumb .poster { border-radius: 6px; }
+.banner .banner-thumb .ph { display: none; }
 .banner b { font: 800 14px var(--sans); }
 .banner small { color: rgba(28, 16, 11, .5); font-size: 12px; }
 @keyframes banner { from { transform: translateY(-120%) scale(.96); opacity: 0; } }

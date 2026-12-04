@@ -56,6 +56,14 @@ src/lib/embers.ts      brasas de fondo (bienvenida y web)
 src/landing/           web de presentación: Landing.tsx, landing.css, i18n.ts (ES/EUS), effects.ts
 ```
 
+## La web de presentación (solo ordenador)
+
+- Fondo con un **muro de portadas reales** (tendencias de TMDB) que se desliza despacio.
+- El móvil del inicio es la app en **modo escaparate** (`<HypeProvider showcase>`): solo inicio y fichas, sin pestañas, y con sus datos guardados aparte (`hype-web:` en lugar de `hype:`).
+- Dentro del móvil llegan **avisos con títulos reales**, el icono de HYPE, la plataforma y la portada; al tocarlos se abre la ficha.
+- En las fichas del escaparate hay un botón **Ver ↗**: Netflix, Prime Video y Apple TV se abren con el título ya buscado; el resto, en la página de TMDB "dónde ver", que enlaza a cada plataforma.
+- Todo esto es **solo de la web**: la app no cambia.
+
 ## Créditos obligatorios (ya incluidos en la pantalla "Tú")
 
 - TMDB: "This product uses the TMDB API but is not endorsed or certified by TMDB." Conviene poner además su **logo oficial**, que se descarga desde themoviedb.org/about/logos-attribution.

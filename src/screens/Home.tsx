@@ -15,12 +15,18 @@ export function radarStatus(item: RadarItem, stream: Provider[] | undefined, min
 }
 
 export function Inicio() {
-  const { go, radar, avail, myPlatforms, checkRadar, open } = useHype();
+  const { go, radar, avail, myPlatforms, checkRadar, open, showcase } = useHype();
   const [trend, setTrend] = useState<Media[] | null>(null);
   const [mine, setMine] = useState<Media[] | null>(null);
+  const [movies, setMovies] = useState<Media[] | null>(null);
+  const [shows, setShows] = useState<Media[] | null>(null);
 
   useEffect(() => {
     trending("all").then(setTrend).catch(() => setTrend([]));
+    if (showcase) {
+      trending("movie").then(setMovies).catch(() => setMovies([]));
+      trending("tv").then(setShows).catch(() => setShows([]));
+    }
     if (myPlatforms.length) {
       Promise.all([discover({ type: "tv", providers: myPlatforms }), discover({ type: "movie", providers: myPlatforms })])
         .then(([a, b]) => setMine(shuffle([...a.slice(0, 10), ...b.slice(0, 10)])))
@@ -34,12 +40,12 @@ export function Inicio() {
     <div className="screen">
       <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 20px 14px", flexShrink: 0 }}>
         <Logo size={26} />
-        <button className="tap icon-btn" onClick={() => go("buscar")} aria-label="Buscar">{I.search}</button>
+        {!showcase && <button className="tap icon-btn" onClick={() => go("buscar")} aria-label="Buscar">{I.search}</button>}
       </header>
       <DemoNote />
       <div className="scroll" style={{ paddingBottom: 10 }}>
         {radar.length > 0 && (
-          <Section title="Tu radar" action={<button className="tap muted" onClick={() => go("radar")} style={{ font: "700 12px var(--sans)" }}>Ver todo</button>}>
+          <Section title="Tu radar" action={showcase ? undefined : <button className="tap muted" onClick={() => go("radar")} style={{ font: "700 12px var(--sans)" }}>Ver todo</button>}>
             <div className="hrow">
               {radar.slice(0, 12).map(r => (
                 <div key={keyOf(r)} style={{ width: 118, flexShrink: 0 }}>
@@ -60,7 +66,18 @@ export function Inicio() {
           {trend ? <div className="hrow">{trend.slice(0, 20).map(m => <MediaCard key={keyOf(m)} m={m} width={radar.length ? 118 : 150} />)}</div> : <SkelRow width={150} />}
         </Section>
 
-        {radar.length === 0 && (
+        {showcase && (
+          <>
+            <Section title="Pelis del momento">
+              {movies ? <div className="hrow">{movies.slice(0, 20).map(m => <MediaCard key={keyOf(m)} m={m} width={118} />)}</div> : <SkelRow />}
+            </Section>
+            <Section title="Series del momento">
+              {shows ? <div className="hrow">{shows.slice(0, 20).map(m => <MediaCard key={keyOf(m)} m={m} width={118} />)}</div> : <SkelRow />}
+            </Section>
+          </>
+        )}
+
+        {!showcase && radar.length === 0 && (
           <div className="pad">
             <div style={{ padding: 18, borderRadius: 20, background: "linear-gradient(140deg, rgba(255,90,31,.25), rgba(255,90,31,.05))", border: "1px solid rgba(255,90,31,.35)" }}>
               <div className="h2" style={{ fontSize: 18 }}>Tu radar está vacío</div>

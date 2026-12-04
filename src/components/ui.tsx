@@ -156,18 +156,23 @@ export function TabBar() {
 
 // ─── Aviso tipo notificación ────────────────────────────────────────────────
 export function Banner({ framed }: { framed: boolean }) {
-  const { notice, hideNotice } = useHype();
+  const { notice, hideNotice, showcase } = useHype();
   if (!notice) return null;
   return (
     <button key={notice.id} className="tap banner" role="status" style={{ top: framed ? 44 : "calc(10px + env(safe-area-inset-top))" }}
       onClick={() => { hideNotice(); notice.onTap?.(); }}>
-      <span className="ico" aria-hidden>H</span>
+      {/* En la web: el icono real de la app, como en una notificación del móvil */}
+      {showcase ? <img className="banner-app" src="/icon-192.png" alt="" aria-hidden /> : <span className="ico" aria-hidden>H</span>}
       <span style={{ flex: 1, minWidth: 0, font: "500 13.5px/1.35 var(--sans)" }}>
         <span style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 2 }}>
           <b>{notice.title ?? "HYPE"}</b><small>ahora</small>
         </span>
-        <span style={{ display: "block" }}>{notice.text}</span>
+        <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          {notice.provider && <ProviderBadge p={notice.provider} size={18} />}
+          <span style={{ flex: 1, minWidth: 0 }}>{notice.text}</span>
+        </span>
       </span>
+      {notice.poster !== undefined && <span className="banner-thumb"><Poster m={{ id: 7, title: "", poster: notice.poster }} width={40} /></span>}
     </button>
   );
 }

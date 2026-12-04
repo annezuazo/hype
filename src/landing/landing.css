@@ -42,6 +42,18 @@ html:has(.hl) { scroll-behavior: smooth; scroll-padding-top: 80px; }
 /* Inicio */
 .hl-hero { position: relative; max-width: 1200px; margin: 0 auto; padding: 20px 24px 70px; min-height: calc(100vh - 76px);
   display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 40px; align-items: center; }
+/* Muro de pósters reales: tres filas que se deslizan despacio, en sentidos alternos */
+.hl-wall { position: absolute; inset: 0 calc(50% - 50vw); width: 100vw; z-index: 0; overflow: hidden; pointer-events: none;
+  display: flex; flex-direction: column; justify-content: center; gap: 14px; opacity: .9;
+  mask-image: linear-gradient(180deg, transparent, #000 14%, #000 80%, transparent); -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%, #000 80%, transparent); }
+/* Oscuro solo detrás del texto de la izquierda; las portadas de la derecha se ven bien */
+.hl-wall::after { content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(18, 12, 10, .96) 0%, rgba(18, 12, 10, .9) 30%, rgba(18, 12, 10, .45) 52%, rgba(18, 12, 10, .2) 75%, rgba(18, 12, 10, .35) 100%); }
+.hl-wall-row { --d: 100s; display: flex; gap: 14px; width: max-content; animation: hl-desliza var(--d) linear infinite; }
+.hl-wall-row.rev { animation-direction: reverse; }
+.hl-wall-p { width: 160px; flex-shrink: 0; }
+.hl-wall-p .poster { border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+@keyframes hl-desliza { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .hl-embers { position: absolute; inset: 0 calc(50% - 50vw); width: 100vw; height: 100%; z-index: 0; pointer-events: none; }
 .hl-embers.soft { inset: 0; width: 100%; opacity: .7; }
 .hl-hoguera { position: absolute; left: calc(50% - 50vw); width: 100vw; bottom: -10%; height: 60%; z-index: 0; pointer-events: none;
@@ -54,7 +66,9 @@ html:has(.hl) { scroll-behavior: smooth; scroll-padding-top: 80px; }
 .hl-sub { font-size: 18px; color: var(--mid); margin: 0; max-width: 500px; opacity: 0; animation: rise .8s 2.1s ease forwards; }
 .hl-acc { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; opacity: 0; animation: rise .8s 2.3s ease forwards; }
 .hl-hero-r { display: flex; flex-direction: column; align-items: center; opacity: 0; animation: rise 1s 1.2s ease forwards; }
-.hl-phone { height: clamp(600px, calc(100vh - 150px), 720px); aspect-ratio: 360 / 740; background: #000; border-radius: 54px; padding: 10px; position: relative; z-index: 2;
+/* Ancho fijo (y el alto sale de la proporción): así el móvil nunca se estira a lo ancho */
+.hl-phone { width: clamp(290px, calc((100vh - 150px) * .4865), 350px); aspect-ratio: 360 / 740; min-width: 0; overflow: hidden; flex-shrink: 0;
+  background: #000; border-radius: 54px; padding: 10px; position: relative; z-index: 2;
   box-shadow: 0 0 0 1px rgba(255, 243, 236, .08), 0 50px 100px rgba(0, 0, 0, .6), 0 0 120px rgba(255, 90, 31, .18); }
 .hl-phone-screen { width: 100%; height: 100%; border-radius: 44px; overflow: hidden; position: relative; font-size: 15px; line-height: 1.45; }
 .hl-hint { display: inline-flex; align-items: center; gap: 8px; margin: 18px 0 0; font: 700 14px var(--sans); color: var(--low); }
@@ -111,6 +125,9 @@ html:has(.hl) { scroll-behavior: smooth; scroll-padding-top: 80px; }
 .hl-where-poster { width: 84px; aspect-ratio: 2 / 3; border-radius: 12px; display: flex; align-items: flex-end; padding: 8px; font: 800 12px var(--display);
   background: linear-gradient(160deg, hsl(12 78% 36%), hsl(350 62% 13%)); flex-shrink: 0; }
 .hl-where-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); font: 700 15px var(--sans); opacity: 0; transform: translateX(-12px); }
+.hl-where-go { margin-left: auto; padding: 8px 14px; border-radius: 10px; background: var(--flame-deep); color: #fff; text-decoration: none; font: 800 13px var(--sans); white-space: nowrap; }
+.hl-where-go:hover { box-shadow: 0 0 24px rgba(255, 90, 31, .5); }
+.hl-where-row span { min-width: 0; }
 .hl-where-row em { margin-left: auto; font-style: normal; padding: 5px 10px; border-radius: 8px; background: var(--flash); color: var(--on-flash); font: 800 12px var(--sans); }
 .hl-where-row.alq { gap: 8px; }
 .hl-where-lbl { color: var(--low); font: 800 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; margin-right: 6px; }

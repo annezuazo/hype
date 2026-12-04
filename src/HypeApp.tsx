@@ -18,14 +18,14 @@ const SCREENS: Record<Screen, () => JSX.Element | null> = {
 };
 
 export function HypeApp({ framed }: { framed: boolean }) {
-  const { screen } = useHype();
+  const { screen, showcase } = useHype();
   const Current = SCREENS[screen];
   return (
     <div className="app" style={{ paddingTop: framed ? 34 : "env(safe-area-inset-top)" }}>
       <main key={screen} style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
         <Current />
       </main>
-      {TAB_SCREENS.includes(screen) && <TabBar />}
+      {!showcase && TAB_SCREENS.includes(screen) && <TabBar />}
       <Banner framed={framed} />
     </div>
   );

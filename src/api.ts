@@ -64,6 +64,14 @@ function toMedia(r: any, fallbackType?: MediaType): Media | null {
 
 const toProvider = (p: any): Provider => ({ id: p.provider_id, name: p.provider_name, logo: p.logo_path });
 
+// Variantes que repiten la misma plataforma ("con anuncios", "Amazon Channel"…).
+// Solo se ocultan en la web de presentación (cleanProviders); la app las muestra todas.
+const VARIANT = /(with ads|amazon channel|apple tv channel|standard with ads|basic with ads)/i;
+export function cleanProviders(list: Provider[]): Provider[] {
+  const main = list.filter(p => !VARIANT.test(p.name));
+  return main.length ? main : list;
+}
+
 function toWhere(results: any): WhereToWatch {
   const es = results?.[REGION] ?? {};
   const uniq = (arr: Provider[]) => arr.filter((p, i) => arr.findIndex(x => x.id === p.id) === i);
@@ -132,4 +140,20 @@ export async function discover(opts: { type: MediaType; genres?: number[]; maxRu
     page: opts.page ?? 1,
   });
   return (d.results ?? []).map((r: any) => toMedia(r, opts.type)).filter(Boolean) as Media[];
+}
+
+// ─── Ir a la plataforma ─────────────────────────────────────────────────────
+// TMDB no da el enlace exacto de cada título dentro de cada plataforma.
+// En las que tienen buscador por enlace, abrimos la plataforma con el título ya buscado;
+// en el resto, la página de TMDB "dónde ver", que enlaza al título en cada plataforma.
+const SEARCH: [RegExp, (q: string) => string][] = [
+  [/netflix/i, q => `https://www.netflix.com/search?q=${q}`],
+  [/prime video|amazon video/i, q => `https://www.primevideo.com/search?phrase=${q}`],
+  [/apple tv/i, q => `https://tv.apple.com/es/search?term=${q}`],
+];
+
+export function providerLink(p: Provider, title: string, fallback?: string): string | undefined {
+  const hit = SEARCH.find(([r]) => r.test(p.name));
+  if (hit) return hit[1](encodeURIComponent(title));
+  return fallback;
 }

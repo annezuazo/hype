@@ -30,12 +30,15 @@ const es = {
   "w.la": "La tienes",
   "w.alq": "De alquiler",
   "w.nota": "Ejemplo con un título inventado.",
+  "w.real": "Datos reales de TMDB y JustWatch.",
+  "w.ver": "Ver",
 
   "q.titulo": "¿Qué vemos esta noche",
   "q.desc": "Dinos cómo te sientes y HYPE te propone algo que puedes ver ya en tus plataformas.",
   "q.m1": "Reírme", "q.m2": "Pasar miedo", "q.m3": "Intriga", "q.m4": "Llorar a gusto", "q.m5": "Flipar",
   "q.otra": "Otra idea",
   "q.nota": "Ideas de ejemplo con títulos inventados.",
+  "q.real": "Pelis reales, con datos de TMDB y JustWatch.",
   "q.peli": "Peli", "q.serie": "Serie", "q.temp": "temporadas", "q.temp1": "temporada",
 
   "d.titulo": "Descárgala",
@@ -76,12 +79,15 @@ const eu: typeof es = {
   "w.la": "Baduzu",
   "w.alq": "Alokairuan",
   "w.nota": "Asmatutako titulu batekin egindako adibidea.",
+  "w.real": "TMDBren eta JustWatch-en benetako datuak.",
+  "w.ver": "Ikusi",
 
   "q.titulo": "Zer ikusiko dugu gaur gauean",
   "q.desc": "Esan nola sentitzen zaren, eta HYPEk zure plataformetan orain bertan ikus dezakezun zerbait proposatuko dizu.",
   "q.m1": "Barre egin", "q.m2": "Beldurra pasa", "q.m3": "Intriga", "q.m4": "Negar egin gogotik", "q.m5": "Txundituta geratu",
   "q.otra": "Beste ideia bat",
   "q.nota": "Asmatutako tituluekin egindako adibideak.",
+  "q.real": "Benetako filmak, TMDBren eta JustWatch-en datuekin.",
   "q.peli": "Filma", "q.serie": "Telesaila", "q.temp": "denboraldi", "q.temp1": "denboraldi",
 
   "d.titulo": "Deskargatu",

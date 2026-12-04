@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
-import { HypeProvider } from "../store";
+import { HypeProvider, useHype } from "../store";
 import { HypeApp } from "../HypeApp";
-import { Embers, I, Logo, ProviderBadge, brandColor } from "../components/ui";
+import { Embers, I, Logo, Poster, ProviderBadge } from "../components/ui";
+import { cleanProviders, details, discover, isDemo, providerLink, trending, whereToWatch } from "../api";
+import type { Detail, Media, Provider } from "../types";
+import { shuffle } from "../util";
 import { TEXTS, type Key, type Lang } from "./i18n";
 import { QUIET, tilt, useReveal, useScrollProgress } from "./effects";
 import "./landing.css";
@@ -15,34 +18,60 @@ function initialLang(): Lang {
   return navigator.language?.toLowerCase().startsWith("eu") ? "eu" : "es";
 }
 
-const NOTIFS: [Key, Key][] = [["n1.t", "n1.d"], ["n2.t", "n2.d"], ["n3.t", "n3.d"], ["n4.t", "n4.d"]];
-
-/** Avisos que van entrando junto al móvil, despacio */
-function Notifications({ t }: { t: (k: Key) => string }) {
-  const [n, setN] = useState(0);
+/** Muro de pósters reales detrás del inicio, moviéndose despacio */
+function PosterWall() {
+  const [rows, setRows] = useState<Media[][] | null>(null);
   useEffect(() => {
-    if (QUIET) return;
-    const first = setTimeout(() => setN(1), 3200);
-    const id = setInterval(() => setN(v => v + 1), 6500);
-    return () => { clearTimeout(first); clearInterval(id); };
+    Promise.all([trending("all"), trending("movie"), trending("tv")])
+      .then(([a, b, c]) => setRows([a, b, c].map(r => r.filter(m => m.poster || isDemo()).slice(0, 18))))
+      .catch(() => setRows(null));
   }, []);
-  const shown = Array.from({ length: Math.min(n, 3) }, (_, i) => n - 1 - i);
+  if (!rows) return null;
   return (
-    <div className="hl-notifs" aria-hidden>
-      {shown.map((k, pos) => {
-        const [tt, dd] = NOTIFS[k % NOTIFS.length];
-        return (
-          <div key={k} className={`hl-notif${pos ? " back" : ""}`} style={{ ["--pos" as string]: pos }}>
-            <span className="hl-notif-ico">H</span>
-            <div className="hl-notif-txt">
-              <div className="hl-notif-top"><b>{t(tt)}</b><small>{t("n.ahora")}</small></div>
-              <span>{t(dd)}</span>
-            </div>
-          </div>
-        );
-      })}
+    <div className="hl-wall" aria-hidden>
+      {rows.map((row, i) => (
+        <div key={i} className={`hl-wall-row${i % 2 ? " rev" : ""}`} style={{ ["--d" as string]: `${90 + i * 25}s` }}>
+          {[...row, ...row].map((m, j) => <div key={j} className="hl-wall-p"><Poster m={m} width={160} /></div>)}
+        </div>
+      ))}
     </div>
   );
+}
+
+/** Dentro del móvil de la web: llegan avisos con títulos reales; al tocarlos se abre la ficha */
+function ShowcaseNotifier() {
+  const { notify, open } = useHype();
+  useEffect(() => {
+    if (QUIET) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout>;
+    (async () => {
+      const top = (await trending("all").catch(() => [] as Media[])).slice(0, 10);
+      const withProv = (await Promise.all(top.map(async m => {
+        const w = await whereToWatch(m.type, m.id).catch(() => null);
+        const st = w ? cleanProviders(w.stream) : [];
+        return st[0] ? { m, p: st[0] } : null;
+      }))).filter(Boolean) as { m: Media; p: Provider }[];
+      if (!alive || !withProv.length) return;
+      const kinds = [
+        (x: { m: Media; p: Provider }) => ({ title: "¡HYPE! Ya puedes verla", text: `«${x.m.title}» está en ${x.p.name}.` }),
+        (x: { m: Media; p: Provider }) => ({ title: "Para esta noche", text: `«${x.m.title}»${x.m.rating ? ` (★ ${x.m.rating.toFixed(1)})` : ""}, en ${x.p.name}.` }),
+        (x: { m: Media; p: Provider }) => ({ title: "Lo más visto esta semana", text: `«${x.m.title}» está dando que hablar. Míralo en ${x.p.name}.` }),
+      ];
+      let n = 0;
+      const next = () => {
+        if (!alive) return;
+        const x = withProv[n % withProv.length];
+        const k = kinds[n % kinds.length](x);
+        notify({ ...k, poster: x.m.poster, provider: x.p, onTap: () => open(x.m), ms: 5500 });
+        n++;
+        timer = setTimeout(next, 9000);
+      };
+      timer = setTimeout(next, 3500);
+    })();
+    return () => { alive = false; clearTimeout(timer); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 function Title({ children, end = "." }: { children: ReactNode; end?: string }) {
@@ -71,95 +100,117 @@ function Steps({ t }: { t: (k: Key) => string }) {
   );
 }
 
-/** Ficha de ejemplo: las plataformas aparecen una a una y "La tienes" se enciende */
+/** Ficha real: un título del momento con sus plataformas de verdad y el botón para ir a verlo */
 function WhereCard({ t }: { t: (k: Key) => string }) {
-  const rows = [
-    { name: "Netflix", mine: true },
-    { name: "Movistar Plus+", mine: false },
-  ];
+  const [d, setD] = useState<Detail | null>(null);
+  useEffect(() => {
+    (async () => {
+      const top = await trending("all").catch(() => [] as Media[]);
+      for (const m of top.slice(0, 10)) {
+        const det = await details(m.type, m.id).catch(() => null);
+        if (det && cleanProviders(det.where.stream).length >= 2) { setD({ ...det, where: { ...det.where, stream: cleanProviders(det.where.stream) } }); return; }
+      }
+      for (const m of top.slice(0, 10)) {
+        const det = await details(m.type, m.id).catch(() => null);
+        if (det && det.where.stream.length) { setD({ ...det, where: { ...det.where, stream: cleanProviders(det.where.stream) } }); return; }
+      }
+    })();
+  }, []);
+  if (!d) return <figure className="hl-where"><div className="skel" style={{ height: 300 }} /></figure>;
+  const meta = [d.type === "movie" ? t("q.peli") : t("q.serie"), d.year, d.rating ? `★ ${d.rating.toFixed(1)}` : ""].filter(Boolean).join(" · ");
   return (
     <figure className="hl-where">
       <div className="hl-where-top">
-        <div className="hl-where-poster">Mareas</div>
-        <div>
-          <b>Mareas</b>
-          <small>{t("q.serie")} · 2026 · ★ 8.4</small>
+        <div style={{ width: 84, flexShrink: 0 }}><Poster m={d} width={84} /></div>
+        <div style={{ minWidth: 0 }}>
+          <b>{d.title}</b>
+          <small>{meta}</small>
         </div>
       </div>
-      {rows.map((r, i) => (
-        <div key={r.name} className="hl-where-row" style={{ ["--i" as string]: i }}>
-          <ProviderBadge p={{ id: i, name: r.name }} size={36} />
-          <span>{r.name}</span>
-          {r.mine && <em>{t("w.la")}</em>}
+      {d.where.stream.slice(0, 3).map((p, i) => {
+        const href = providerLink(p, d.title, d.where.link);
+        return (
+          <div key={p.id} className="hl-where-row" style={{ ["--i" as string]: i }}>
+            <ProviderBadge p={p} size={36} />
+            <span>{p.name}</span>
+            {href && <a className="hl-where-go" href={href} target="_blank" rel="noopener noreferrer">{t("w.ver")} ↗</a>}
+          </div>
+        );
+      })}
+      {d.where.rent.length > 0 && (
+        <div className="hl-where-row alq" style={{ ["--i" as string]: 3 }}>
+          <span className="hl-where-lbl">{t("w.alq")}</span>
+          {d.where.rent.slice(0, 5).map(p => <ProviderBadge key={p.id} p={p} size={28} />)}
         </div>
-      ))}
-      <div className="hl-where-row alq" style={{ ["--i" as string]: 2 }}>
-        <span className="hl-where-lbl">{t("w.alq")}</span>
-        <ProviderBadge p={{ id: 9, name: "Rakuten TV" }} size={28} />
-        <ProviderBadge p={{ id: 10, name: "Apple TV" }} size={28} />
-      </div>
-      <figcaption>{t("w.nota")}</figcaption>
+      )}
+      <figcaption>{isDemo() ? t("w.nota") : t("w.real")}</figcaption>
     </figure>
   );
 }
 
-// Ideas de ejemplo (títulos inventados, los mismos del modo demo de la app)
-type Idea = { title: string; kind: "movie" | "tv"; mins?: number; seasons?: number; prov: string };
-const IDEAS: Record<string, Idea[]> = {
-  "q.m1": [{ title: "Cuadrilla", kind: "tv", seasons: 1, prov: "Netflix" }, { title: "Risas de verano", kind: "movie", mins: 88, prov: "Prime Video" }, { title: "Planeta Pizza", kind: "tv", seasons: 4, prov: "Netflix" }],
-  "q.m2": [{ title: "La casa del fondo", kind: "movie", mins: 97, prov: "Filmin" }, { title: "Mareas", kind: "tv", seasons: 2, prov: "Netflix" }],
-  "q.m3": [{ title: "Medianoche en el puerto", kind: "movie", mins: 104, prov: "Max" }, { title: "Código Bilbao", kind: "tv", seasons: 2, prov: "Atresplayer" }],
-  "q.m4": [{ title: "El último verano", kind: "tv", seasons: 2, prov: "Movistar Plus+" }, { title: "Todo el ruido", kind: "movie", mins: 112, prov: "Rakuten TV" }],
-  "q.m5": [{ title: "Órbita 9", kind: "tv", seasons: 3, prov: "Apple TV+" }, { title: "Volar bajo", kind: "movie", mins: 118, prov: "Disney Plus" }],
-};
-const MOODS = Object.keys(IDEAS) as Key[];
+const MOODS: { k: Key; genres: number[] }[] = [
+  { k: "q.m1", genres: [35] }, { k: "q.m2", genres: [27] }, { k: "q.m3", genres: [53, 9648] }, { k: "q.m4", genres: [18] }, { k: "q.m5", genres: [878, 14] },
+];
 
 function Tonight({ t }: { t: (k: Key) => string }) {
-  const [mood, setMood] = useState<Key>("q.m1");
+  const [mood, setMood] = useState(0);
+  const [ideas, setIdeas] = useState<Record<number, Media[]>>({});
   const [i, setI] = useState(0);
+  const [where, setWhere] = useState<Provider | null>(null);
   const touched = useRef(false);
-  const list = IDEAS[mood];
-  const idea = list[i % list.length];
+
+  useEffect(() => {
+    if (ideas[mood]) return;
+    discover({ type: "movie", genres: MOODS[mood].genres })
+      .then(r => setIdeas(x => ({ ...x, [mood]: shuffle(r.filter(m => m.poster || isDemo())) })))
+      .catch(() => setIdeas(x => ({ ...x, [mood]: [] })));
+  }, [mood, ideas]);
 
   // Si nadie toca nada, va cambiando de ánimo sola
   useEffect(() => {
     if (QUIET) return;
     const id = setInterval(() => {
       if (touched.current) return;
-      setMood(m => MOODS[(MOODS.indexOf(m) + 1) % MOODS.length]);
+      setMood(m => (m + 1) % MOODS.length);
       setI(0);
-    }, 4200);
+    }, 5000);
     return () => clearInterval(id);
   }, []);
 
-  const meta = idea.kind === "movie"
-    ? `${t("q.peli")} · ${Math.floor(idea.mins! / 60)} h ${idea.mins! % 60}`
-    : `${t("q.serie")} · ${idea.seasons} ${idea.seasons === 1 ? t("q.temp1") : t("q.temp")}`;
+  const list = ideas[mood] ?? [];
+  const idea = list.length ? list[i % list.length] : null;
+
+  useEffect(() => {
+    setWhere(null);
+    if (idea) whereToWatch(idea.type, idea.id).then(w => setWhere(cleanProviders(w.stream)[0] ?? null)).catch(() => setWhere(null));
+  }, [idea]);
 
   return (
     <div className="hl-tonight">
       <div>
         <div className="hl-moods" role="group" aria-label={t("nav.que")}>
-          {MOODS.map(m => (
-            <button key={m} type="button" className={`hl-mood${m === mood ? " on" : ""}`} aria-pressed={m === mood}
-              onClick={() => { touched.current = true; setMood(m); setI(0); }}>{t(m)}</button>
+          {MOODS.map((m, n) => (
+            <button key={m.k} type="button" className={`hl-mood${n === mood ? " on" : ""}`} aria-pressed={n === mood}
+              onClick={() => { touched.current = true; setMood(n); setI(0); }}>{t(m.k)}</button>
           ))}
         </div>
         <p className="hl-lead">{t("q.desc")}</p>
       </div>
       <div className="hl-idea-zone">
-        <div key={`${mood}-${i}`} className="hl-idea">
-          <div className="hl-idea-poster" style={{ ["--c" as string]: brandColor(idea.prov) }}><span>{idea.title}</span></div>
-          <div className="hl-idea-info">
-            <b>{idea.title}</b>
-            <small>{meta}</small>
-            <span className="hl-idea-prov"><ProviderBadge p={{ id: 0, name: idea.prov }} size={24} />{idea.prov}</span>
+        {idea ? (
+          <div key={`${mood}-${idea.id}`} className="hl-idea">
+            <div style={{ width: 110, flexShrink: 0, boxShadow: "0 16px 40px rgba(0,0,0,.5)", borderRadius: 14 }}><Poster m={idea} width={110} /></div>
+            <div className="hl-idea-info">
+              <b>{idea.title}</b>
+              <small>{t("q.peli")}{idea.year ? ` · ${idea.year}` : ""}{idea.rating ? ` · ★ ${idea.rating.toFixed(1)}` : ""}</small>
+              {where && <span className="hl-idea-prov"><ProviderBadge p={where} size={24} />{where.name}</span>}
+            </div>
           </div>
-        </div>
+        ) : <div className="hl-idea"><div className="skel" style={{ width: "100%", height: 165 }} /></div>}
         <button type="button" className="hl-btn hl-btn-line" onClick={() => { touched.current = true; setI(n => n + 1); }}>
           <span className="hl-ico">{I.shuffle}</span>{t("q.otra")}
         </button>
-        <small className="hl-note">{t("q.nota")}</small>
+        <small className="hl-note">{isDemo() ? t("q.nota") : t("q.real")}</small>
       </div>
     </div>
   );
@@ -219,6 +270,7 @@ export function Landing() {
       <main>
         {/* 1. Inicio: brasas, el logo se enciende y el móvil con la app de verdad */}
         <section className="hl-hero" id="inicio">
+          <PosterWall />
           <div className="hl-embers"><Embers count={90} /></div>
           <div className="hl-hoguera" aria-hidden />
           <div className="hl-hero-l">
@@ -227,14 +279,13 @@ export function Landing() {
             <p className="hl-sub">{t("h.sub")}</p>
             <div className="hl-acc">
               <a className="hl-btn hl-btn-fire lg" href="#descarga">{t("h.cta")}<span className="hl-ico arrow">{I.arrow}</span></a>
-              <a className="hl-btn hl-btn-line" href="/app">{t("h.cta2")}</a>
+              <a className="hl-btn hl-btn-line" href="#como">{t("nav.como")}</a>
             </div>
           </div>
           <div className="hl-hero-r">
-            <Notifications t={t} />
             <div className="hl-phone">
               <div className="hl-phone-screen">
-                <HypeProvider><HypeApp framed /></HypeProvider>
+                <HypeProvider showcase><ShowcaseNotifier /><HypeApp framed /></HypeProvider>
               </div>
             </div>
             <p className="hl-hint"><span className="hl-ico">{I.flame}</span>{t("h.hint")}</p>

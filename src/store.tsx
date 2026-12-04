@@ -2,32 +2,34 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Media, MediaType, Provider, RadarItem, Screen } from "./types";
 import { isDemo, onDemoChange, whereToWatch } from "./api";
 
-function usePersistent<T>(key: string, initial: T) {
+function usePersistent<T>(key: string, initial: T, ns = "hype") {
   const [value, setValue] = useState<T>(() => {
     try {
-      const raw = localStorage.getItem("hype:" + key);
+      const raw = localStorage.getItem(ns + ":" + key);
       return raw ? (JSON.parse(raw) as T) : initial;
     } catch {
       return initial;
     }
   });
   useEffect(() => {
-    try { localStorage.setItem("hype:" + key, JSON.stringify(value)); } catch { /* sin almacenamiento */ }
-  }, [key, value]);
+    try { localStorage.setItem(ns + ":" + key, JSON.stringify(value)); } catch { /* sin almacenamiento */ }
+  }, [key, value, ns]);
   return [value, setValue] as const;
 }
 
-export type Notice = { title?: string; text: string; onTap?: () => void; ms?: number; id?: number };
+export type Notice = { title?: string; text: string; onTap?: () => void; ms?: number; id?: number; poster?: string | null; provider?: Provider };
 export const keyOf = (m: { id: number; type: MediaType }) => `${m.type}-${m.id}`;
 
-function useHypeState() {
-  const [onboarded, setOnboarded] = usePersistent("onboarded", false);
-  const [myPlatforms, setMyPlatforms] = usePersistent<number[]>("platforms", []);
-  const [platformNames, setPlatformNames] = usePersistent<Record<number, string>>("platform-names", {});
-  const [radar, setRadar] = usePersistent<RadarItem[]>("radar", []);
+/** `showcase`: el móvil de la web de presentación (solo inicio y fichas, con datos aparte) */
+function useHypeState(showcase: boolean) {
+  const ns = showcase ? "hype-web" : "hype";
+  const [onboarded, setOnboarded] = usePersistent("onboarded", false, ns);
+  const [myPlatforms, setMyPlatforms] = usePersistent<number[]>("platforms", [], ns);
+  const [platformNames, setPlatformNames] = usePersistent<Record<number, string>>("platform-names", {}, ns);
+  const [radar, setRadar] = usePersistent<RadarItem[]>("radar", [], ns);
 
   // Navegación
-  const [screen, setScreen] = useState<Screen>(onboarded ? "inicio" : "bienvenida");
+  const [screen, setScreen] = useState<Screen>(showcase || onboarded ? "inicio" : "bienvenida");
   const screenRef = useRef(screen);
   screenRef.current = screen;
   const [, setStack] = useState<Screen[]>([]);
@@ -139,15 +141,15 @@ function useHypeState() {
     onboarded, finishOnboarding, resetAll,
     myPlatforms, setMyPlatforms, platformNames, setPlatformNames,
     radar, inRadar, addToRadar, removeFromRadar, checkRadar, avail,
-    notice, notify, hideNotice, demo,
+    notice, notify, hideNotice, demo, showcase,
   };
 }
 
 export type HypeState = ReturnType<typeof useHypeState>;
 const Ctx = createContext<HypeState | null>(null);
 
-export function HypeProvider({ children }: { children: ReactNode }) {
-  const s = useHypeState();
+export function HypeProvider({ children, showcase = false }: { children: ReactNode; showcase?: boolean }) {
+  const s = useHypeState(showcase);
   return <Ctx.Provider value={s}>{children}</Ctx.Provider>;
 }
 
