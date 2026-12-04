@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
-import { HypeProvider, useHype } from "../store";
-import { HypeApp } from "../HypeApp";
 import { Embers, I, Logo, Poster, ProviderBadge } from "../components/ui";
 import { cleanProviders, details, discover, isDemo, providerLink, trending, whereToWatch } from "../api";
 import type { Detail, Media, Provider } from "../types";
@@ -13,9 +11,12 @@ import "./landing.css";
 function initialLang(): Lang {
   try {
     const s = localStorage.getItem("hype:lang");
-    if (s === "es" || s === "eu") return s;
+    if (s === "es" || s === "eu" || s === "en") return s;
   } catch { /* nada */ }
-  return navigator.language?.toLowerCase().startsWith("eu") ? "eu" : "es";
+  const nav = navigator.language?.toLowerCase() ?? "";
+  if (nav.startsWith("eu")) return "eu";
+  if (nav.startsWith("es") || nav.startsWith("ca") || nav.startsWith("gl")) return "es";
+  return nav ? "en" : "es";
 }
 
 /** Muro de pósters reales detrás del inicio, moviéndose despacio */
@@ -36,42 +37,6 @@ function PosterWall() {
       ))}
     </div>
   );
-}
-
-/** Dentro del móvil de la web: llegan avisos con títulos reales; al tocarlos se abre la ficha */
-function ShowcaseNotifier() {
-  const { notify, open } = useHype();
-  useEffect(() => {
-    if (QUIET) return;
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout>;
-    (async () => {
-      const top = (await trending("all").catch(() => [] as Media[])).slice(0, 10);
-      const withProv = (await Promise.all(top.map(async m => {
-        const w = await whereToWatch(m.type, m.id).catch(() => null);
-        const st = w ? cleanProviders(w.stream) : [];
-        return st[0] ? { m, p: st[0] } : null;
-      }))).filter(Boolean) as { m: Media; p: Provider }[];
-      if (!alive || !withProv.length) return;
-      const kinds = [
-        (x: { m: Media; p: Provider }) => ({ title: "¡HYPE! Ya puedes verla", text: `«${x.m.title}» está en ${x.p.name}.` }),
-        (x: { m: Media; p: Provider }) => ({ title: "Para esta noche", text: `«${x.m.title}»${x.m.rating ? ` (★ ${x.m.rating.toFixed(1)})` : ""}, en ${x.p.name}.` }),
-        (x: { m: Media; p: Provider }) => ({ title: "Lo más visto esta semana", text: `«${x.m.title}» está dando que hablar. Míralo en ${x.p.name}.` }),
-      ];
-      let n = 0;
-      const next = () => {
-        if (!alive) return;
-        const x = withProv[n % withProv.length];
-        const k = kinds[n % kinds.length](x);
-        notify({ ...k, poster: x.m.poster, provider: x.p, onTap: () => open(x.m), ms: 5500 });
-        n++;
-        timer = setTimeout(next, 9000);
-      };
-      timer = setTimeout(next, 3500);
-    })();
-    return () => { alive = false; clearTimeout(timer); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return null;
 }
 
 function Title({ children, end = "." }: { children: ReactNode; end?: string }) {
@@ -259,9 +224,10 @@ export function Landing() {
             <a href="#quevemos">{t("nav.que")}</a>
             <a href="#descarga">{t("nav.desc")}</a>
           </nav>
-          <div className="hl-lang" role="group" aria-label="Idioma / Hizkuntza">
+          <div className="hl-lang" role="group" aria-label="Idioma / Hizkuntza / Language">
             <button type="button" aria-pressed={lang === "es"} onClick={() => setLang("es")}>ES</button>
             <button type="button" aria-pressed={lang === "eu"} onClick={() => setLang("eu")}>EUS</button>
+            <button type="button" aria-pressed={lang === "en"} onClick={() => setLang("en")}>EN</button>
           </div>
           <a className="hl-btn hl-btn-fire sm" href="#descarga">{t("nav.desc")}</a>
         </div>
@@ -281,14 +247,6 @@ export function Landing() {
               <a className="hl-btn hl-btn-fire lg" href="#descarga">{t("h.cta")}<span className="hl-ico arrow">{I.arrow}</span></a>
               <a className="hl-btn hl-btn-line" href="#como">{t("nav.como")}</a>
             </div>
-          </div>
-          <div className="hl-hero-r">
-            <div className="hl-phone">
-              <div className="hl-phone-screen">
-                <HypeProvider showcase><ShowcaseNotifier /><HypeApp framed /></HypeProvider>
-              </div>
-            </div>
-            <p className="hl-hint"><span className="hl-ico">{I.flame}</span>{t("h.hint")}</p>
           </div>
         </section>
 

@@ -11,7 +11,7 @@ Guarda las series y pelis que te dan hype. HYPE te dice **dónde verlas en Espa�
 App web instalable (PWA) con React + Vite, con su web de presentación:
 
 - **En el móvil** (o instalada), el enlace abre directamente la app.
-- **En el ordenador**, `/` es la web de presentación (ES/EUS) con la app funcionando dentro del móvil, y `/app` abre la app en un marco de móvil.
+- **En el ordenador**, `/` es la web de presentación (ES/EUS/EN) y `/app` abre la app en un marco de móvil.
 
  Los datos vienen de **TMDB** y la disponibilidad en plataformas, de **JustWatch** (a través de TMDB).
 
@@ -53,15 +53,13 @@ src/store.tsx          estado: plataformas, radar, navegación, avisos, comproba
 src/screens/           Onboarding, Home (Inicio y Buscar), Detalle, More (¿Qué vemos?, Radar, Tú)
 src/components/ui.tsx  logo, pósters, plataformas, pestañas, avisos
 src/lib/embers.ts      brasas de fondo (bienvenida y web)
-src/landing/           web de presentación: Landing.tsx, landing.css, i18n.ts (ES/EUS), effects.ts
+src/landing/           web de presentación: Landing.tsx, landing.css, i18n.ts (ES/EUS/EN), effects.ts
 ```
 
 ## La web de presentación (solo ordenador)
 
 - Fondo con un **muro de portadas reales** (tendencias de TMDB) que se desliza despacio.
-- El móvil del inicio es la app en **modo escaparate** (`<HypeProvider showcase>`): solo inicio y fichas, sin pestañas, y con sus datos guardados aparte (`hype-web:` en lugar de `hype:`).
-- Dentro del móvil llegan **avisos con títulos reales**, el icono de HYPE, la plataforma y la portada; al tocarlos se abre la ficha.
-- En las fichas del escaparate hay un botón **Ver ↗**: Netflix, Prime Video y Apple TV se abren con el título ya buscado; el resto, en la página de TMDB "dónde ver", que enlaza a cada plataforma.
+- En "Dónde está cada serie", un título real con un botón **Ver ↗**: Netflix, Prime Video y Apple TV se abren con el título ya buscado; el resto, en la página de TMDB "dónde ver".
 - Todo esto es **solo de la web**: la app no cambia.
 
 ## Créditos obligatorios (ya incluidos en la pantalla "Tú")

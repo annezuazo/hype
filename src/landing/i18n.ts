@@ -1,7 +1,7 @@
 // Textos de la web de presentación de HYPE (castellano y euskera).
 // El euskera conviene que lo revise una persona nativa antes de publicarlo en un .eus.
 
-export type Lang = "es" | "eu";
+export type Lang = "es" | "eu" | "en";
 
 const es = {
   "nav.como": "Cómo funciona",
@@ -101,5 +101,54 @@ const eu: typeof es = {
   "pie.datos": "Filmen eta telesailen datuak: TMDB · Erabilgarritasuna: JustWatch",
 };
 
-export const TEXTS: Record<Lang, typeof es> = { es, eu };
+const en: typeof es = {
+  "nav.como": "How it works",
+  "nav.que": "What to watch?",
+  "nav.desc": "Get it",
+
+  "h.tag": "Never miss a release again.",
+  "h.sub": "Save the shows and movies you're hyped about. We'll tell you where to watch them and let you know the moment they land on your platforms.",
+  "h.cta": "Get it free",
+  "h.cta2": "Try it on your computer",
+  "h.hint": "It's the real app: tap it.",
+
+  "n1.t": "HYPE! It's here", "n1.d": "«Órbita 9» just landed on Apple TV+.",
+  "n2.t": "For tonight", "n2.d": "A 1 h 35 thriller on your Max.",
+  "n3.t": "HYPE! It's here", "n3.d": "«Cuadrilla» just landed on Netflix.",
+  "n4.t": "Your radar", "n4.d": "2 of your 5 titles are ready to watch.",
+  "n.ahora": "now",
+
+  "s.titulo": "How it works",
+  "s1": "Pick your platforms", "s1d": "Netflix, Prime, Max… whatever you have.",
+  "s2": "Save what hypes you", "s2d": "That show everyone's talking about.",
+  "s3": "We'll tell you when it lands", "s3d": "As soon as it shows up on your platforms.",
+
+  "w.titulo": "Where every show is",
+  "w.desc": "Search any show or movie and see right away which platform has it in Spain. If it's one of yours, we'll tell you.",
+  "w.la": "You have it",
+  "w.alq": "To rent",
+  "w.nota": "Example with a made-up title.",
+  "w.real": "Real data from TMDB and JustWatch.",
+  "w.ver": "Watch",
+
+  "q.titulo": "What should we watch tonight",
+  "q.desc": "Tell us how you feel and HYPE suggests something you can watch right now on your platforms.",
+  "q.m1": "Laugh", "q.m2": "Get scared", "q.m3": "Suspense", "q.m4": "A good cry", "q.m5": "Be amazed",
+  "q.otra": "Another idea",
+  "q.nota": "Example ideas with made-up titles.",
+  "q.real": "Real movies, with data from TMDB and JustWatch.",
+  "q.peli": "Movie", "q.serie": "Series", "q.temp": "seasons", "q.temp1": "season",
+
+  "d.titulo": "Get it",
+  "d.qr": "Scan it with your phone's camera",
+  "d1.t": "iPhone", "d1.d": "Open it in Safari → Share → Add to Home Screen.",
+  "d2.t": "Android", "d2.d": "Open it in Chrome → ⋮ menu → Install app.",
+  "d3.t": "No app store", "d3.d": "Nothing to download from the App Store. It takes up almost no space and updates itself.",
+
+  "f.titulo": "Press play.",
+  "pie.txt": "HYPE · shows and movies",
+  "pie.datos": "Movie and show data: TMDB · Availability: JustWatch",
+};
+
+export const TEXTS: Record<Lang, typeof es> = { es, eu, en };
 export type Key = keyof typeof es;

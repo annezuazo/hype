@@ -41,7 +41,7 @@ html:has(.hl) { scroll-behavior: smooth; scroll-padding-top: 80px; }
 
 /* Inicio */
 .hl-hero { position: relative; max-width: 1200px; margin: 0 auto; padding: 20px 24px 70px; min-height: calc(100vh - 76px);
-  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 40px; align-items: center; }
+  display: grid; grid-template-columns: minmax(0, 680px); align-items: center; }
 /* Muro de pósters reales: tres filas que se deslizan despacio, en sentidos alternos */
 .hl-wall { position: absolute; inset: 0 calc(50% - 50vw); width: 100vw; z-index: 0; overflow: hidden; pointer-events: none;
   display: flex; flex-direction: column; justify-content: center; gap: 14px; opacity: .9;
