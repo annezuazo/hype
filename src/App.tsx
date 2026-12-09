@@ -4,6 +4,7 @@ import { HypeApp } from "./HypeApp";
 
 // La web de presentación solo se descarga en el ordenador
 const Landing = lazy(() => import("./landing/Landing").then(m => ({ default: m.Landing })));
+const Tienda = lazy(() => import("./landing/Tienda").then(m => ({ default: m.Tienda })));
 
 // En el móvil (o instalada) la app ocupa toda la pantalla.
 // En el ordenador: "/" es la web de presentación y "/app" la app dentro de un marco de móvil.
@@ -21,6 +22,15 @@ function useIsPhone() {
 
 export default function App() {
   const phone = useIsPhone();
+  const path = window.location.pathname.replace(/\/+$/, "");
+  // La tienda se ve en cualquier pantalla (también en el móvil)
+  if (path === "/tienda") {
+    return (
+      <Suspense fallback={<div style={{ minHeight: "100vh", background: "var(--bg)" }} />}>
+        <Tienda />
+      </Suspense>
+    );
+  }
   if (phone) {
     return (
       <HypeProvider>

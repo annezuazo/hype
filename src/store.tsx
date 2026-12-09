@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import type { Media, MediaType, Provider, RadarItem, Screen } from "./types";
+import type { Detail, Media, MediaType, Provider, RadarItem, Screen, WatchedItem } from "./types";
 import type { User } from "@supabase/supabase-js";
 import { isDemo, onDemoChange, whereToWatch } from "./api";
 import { authError, cloud as cloudClient } from "./lib/supabase";
@@ -27,6 +27,19 @@ const toRow = (r: RadarItem, userId: string) => ({
   user_id: userId, tmdb_id: r.id, media_type: r.type, title: r.title, year: r.year ?? null, poster: r.poster ?? null,
   seen: r.seen, added_at: new Date(r.addedAt).toISOString(), checked_at: r.checkedAt ? new Date(r.checkedAt).toISOString() : null,
 });
+const wRow = (w: WatchedItem, userId: string) => ({
+  user_id: userId, tmdb_id: w.id, media_type: w.type, title: w.title, year: w.year ?? null, poster: w.poster ?? null,
+  minutes: w.minutes, genres: w.genres, rating: w.rating ?? null, reactions: w.reactions, body: w.body ?? null, spoiler: w.spoiler,
+  watched_at: new Date(w.at).toISOString(), updated_at: new Date().toISOString(),
+});
+const wFrom = (x: any): WatchedItem => ({
+  id: x.tmdb_id, type: x.media_type, title: x.title, year: x.year ?? undefined, poster: x.poster, minutes: x.minutes ?? 0,
+  genres: x.genres ?? [], rating: x.rating ?? undefined, reactions: x.reactions ?? [], body: x.body ?? undefined, spoiler: !!x.spoiler,
+  at: Date.parse(x.watched_at),
+});
+/** Minutos que te ha llevado ver algo (pelis: duración; series: capítulos × duración) */
+export const minutesOf = (d: Detail) => (d.type === "movie" ? d.runtime ?? 110 : (d.runtime || 45) * (d.episodes || (d.seasons || 1) * 8));
+
 const fromRow = (x: any): RadarItem => ({
   id: x.tmdb_id, type: x.media_type, title: x.title, year: x.year ?? undefined, poster: x.poster, seen: x.seen ?? [],
   addedAt: Date.parse(x.added_at), checkedAt: x.checked_at ? Date.parse(x.checked_at) : undefined,
@@ -39,6 +52,9 @@ function useHypeState(showcase: boolean) {
   const [myPlatforms, setMyPlatforms] = usePersistent<number[]>("platforms", [], ns);
   const [platformNames, setPlatformNames] = usePersistent<Record<number, string>>("platform-names", {}, ns);
   const [radar, setRadar] = usePersistent<RadarItem[]>("radar", [], ns);
+  const [watched, setWatched] = usePersistent<Record<string, WatchedItem>>("watched", {}, ns);
+  const [publicName, setPublicNameState] = useState<string | null>(null);
+  const [following, setFollowing] = useState<string[]>([]);
 
   // Cuentas (solo en la app, nunca en el móvil de la web)
   const cloud = showcase ? null : cloudClient;
@@ -176,10 +192,19 @@ function useHypeState(showcase: boolean) {
     const db = cloud;
     let cancelled = false;
     (async () => {
-      const [{ data: profile, error: e1 }, { data: rows, error: e2 }] = await Promise.all([
+      const [{ data: profile, error: e1 }, { data: rows, error: e2 }, { data: seen }, { data: pub }, { data: fol }] = await Promise.all([
         db.from("profiles").select("platforms, platform_names").eq("id", userId).maybeSingle(),
         db.from("radar").select("*").order("added_at", { ascending: false }),
+        db.from("watched").select("*").eq("user_id", userId),
+        db.from("public_profiles").select("name").eq("id", userId).maybeSingle(),
+        db.from("follows").select("followee").eq("follower", userId),
       ]);
+      if (seen) {
+        if (seen.length) setWatched(Object.fromEntries(seen.map(x => { const w = wFrom(x); return [keyOf(w), w]; })));
+        else if (Object.keys(watched).length) db.from("watched").upsert(Object.values(watched).map(w => wRow(w, userId)), { onConflict: "user_id,media_type,tmdb_id" }).then();
+      }
+      setPublicNameState(pub?.name ?? null);
+      setFollowing((fol ?? []).map((f: any) => f.followee));
       if (cancelled) return;
       if (e1 || e2) {
         notify({ title: "Sin conexión", text: "No hemos podido cargar tus datos. Revisa la conexión." });
@@ -208,6 +233,66 @@ function useHypeState(showcase: boolean) {
     })();
     return () => { cancelled = true; };
   }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ─── Vistos y opiniones ──────────────────────────────────────────────────
+  const pushWatched = useCallback((w: WatchedItem) => {
+    if (cloud && userId) cloud.from("watched").upsert(wRow(w, userId), { onConflict: "user_id,media_type,tmdb_id" }).then();
+  }, [cloud, userId]);
+
+  const markWatched = useCallback((d: Detail) => {
+    const w: WatchedItem = { id: d.id, type: d.type, title: d.title, year: d.year, poster: d.poster, minutes: minutesOf(d), genres: d.genreIds ?? [], reactions: [], spoiler: false, at: Date.now() };
+    setWatched(p => ({ ...p, [keyOf(w)]: w }));
+    pushWatched(w);
+  }, [setWatched, pushWatched]);
+
+  const unmarkWatched = useCallback((m: { id: number; type: MediaType }) => {
+    setWatched(p => { const n = { ...p }; delete n[keyOf(m)]; return n; });
+    if (cloud && userId) cloud.from("watched").delete().eq("user_id", userId).eq("media_type", m.type).eq("tmdb_id", m.id).then();
+  }, [setWatched, cloud, userId]);
+
+  const saveOpinion = useCallback(async (m: { id: number; type: MediaType }, o: { rating: number; reactions: string[]; body: string; spoiler: boolean }) => {
+    const prev = watched[keyOf(m)];
+    if (!prev) return false;
+    const w: WatchedItem = { ...prev, rating: o.rating, reactions: o.reactions, body: o.body.trim() || undefined, spoiler: o.spoiler };
+    setWatched(p => ({ ...p, [keyOf(m)]: w }));
+    if (cloud && userId) {
+      const { error } = await cloud.from("watched").upsert(wRow(w, userId), { onConflict: "user_id,media_type,tmdb_id" });
+      return !error;
+    }
+    return true;
+  }, [watched, setWatched, cloud, userId]);
+
+  // ─── Perfil público y amigos ────────────────────────────────────────────
+  const setPublicName = useCallback(async (name: string) => {
+    if (!cloud || !userId) return false;
+    const hue = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+    const { error } = await cloud.from("public_profiles").upsert({ id: userId, name: name.trim(), hue });
+    if (!error) setPublicNameState(name.trim());
+    return !error;
+  }, [cloud, userId]);
+
+  const follow = useCallback(async (id: string) => {
+    if (!cloud || !userId) return;
+    setFollowing(f => (f.includes(id) ? f : [...f, id]));
+    await cloud.from("follows").upsert({ follower: userId, followee: id });
+  }, [cloud, userId]);
+  const unfollow = useCallback(async (id: string) => {
+    if (!cloud || !userId) return;
+    setFollowing(f => f.filter(x => x !== id));
+    await cloud.from("follows").delete().eq("follower", userId).eq("followee", id);
+  }, [cloud, userId]);
+
+  const deleteAccount = useCallback(async () => {
+    if (!cloud) return false;
+    const token = (await cloud.auth.getSession()).data.session?.access_token;
+    const r = await fetch("/api/delete-account", { method: "POST", headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+    if (!r || !r.ok) return false;
+    try { Object.keys(localStorage).filter(k => k.startsWith("hype:")).forEach(k => localStorage.removeItem(k)); } catch { /* nada */ }
+    await cloud.auth.signOut().catch(() => {});
+    setRadar([]); setWatched({}); setMyPlatforms([]); setPlatformNames({}); setOnboarded(false); setPublicNameState(null); setFollowing([]);
+    setStack([]); setScreen("bienvenida");
+    return true;
+  }, [cloud, setRadar, setWatched, setMyPlatforms, setPlatformNames, setOnboarded]);
 
   const saveProfile = useCallback((ids: number[], names: Record<number, string>) => {
     if (cloud && userId) cloud.from("profiles").upsert({ id: userId, platforms: ids, platform_names: names, updated_at: new Date().toISOString() }).then();
@@ -248,16 +333,20 @@ function useHypeState(showcase: boolean) {
   const resetAll = useCallback(async () => {
     if (cloud) await cloud.auth.signOut();
     setRadar([]);
+    setWatched({});
+    setPublicNameState(null);
+    setFollowing([]);
     setMyPlatforms([]);
     setPlatformNames({});
     setOnboarded(false);
     setStack([]);
     setScreen("bienvenida");
-  }, [setRadar, setMyPlatforms, setPlatformNames, setOnboarded, cloud]);
+  }, [setRadar, setWatched, setMyPlatforms, setPlatformNames, setOnboarded, cloud]);
 
   return {
     screen, go, tab, back, open, current,
     onboarded, finishOnboarding, resetAll, saveProfile,
+    watched, markWatched, unmarkWatched, saveOpinion, publicName, setPublicName, following, follow, unfollow, deleteAccount,
     isCloud: !!cloud, user, authReady, synced, signUp, signIn, resetPassword, accessToken, cloud,
     myPlatforms, setMyPlatforms, platformNames, setPlatformNames,
     radar, inRadar, addToRadar, removeFromRadar, checkRadar, avail,

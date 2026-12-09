@@ -29,6 +29,7 @@ export interface Detail extends Media {
   genres: string[];
   runtime?: number; // minutos (pelis)
   seasons?: number; // series
+  episodes?: number; // series
   status?: string;
   cast: string[];
   where: WhereToWatch;
@@ -46,4 +47,21 @@ export interface RadarItem {
   checkedAt?: number;
 }
 
-export type Screen = "bienvenida" | "cuenta" | "plataformas" | "inicio" | "buscar" | "detalle" | "quevemos" | "radar" | "ajustes";
+export type Screen = "bienvenida" | "cuenta" | "plataformas" | "inicio" | "buscar" | "detalle" | "quevemos" | "radar" | "ajustes"
+  | "opiniones" | "wrapped" | "match" | "amigos";
+
+/** Algo que has visto (y, si le pones nota, tu opinión pública) */
+export interface WatchedItem {
+  id: number;
+  type: MediaType;
+  title: string;
+  year?: string;
+  poster?: string | null;
+  minutes: number;
+  genres: number[];
+  rating?: number;
+  reactions: string[];
+  body?: string;
+  spoiler: boolean;
+  at: number;
+}

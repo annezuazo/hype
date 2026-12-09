@@ -1,7 +1,8 @@
+import { CATEGORIES, catGenres, type Category } from "../genres";
 import { useEffect, useRef, useState } from "react";
 import { discover, search, trending } from "../api";
 import { keyOf, useHype } from "../store";
-import type { Media, Provider, RadarItem } from "../types";
+import type { Media, MediaType, Provider, RadarItem } from "../types";
 import { shuffle } from "../util";
 import { DemoNote, Header, I, Logo, MediaCard, Poster, Section, SkelRow } from "../components/ui";
 
@@ -91,8 +92,69 @@ export function Inicio() {
   );
 }
 
+// Se recuerda al volver de una ficha
+let lastQ = "";
+let lastCat: { key: string; type: MediaType } | null = null;
+
+function Explorar({ c, type, setType, onClose }: { c: Category; type: MediaType; setType: (t: MediaType) => void; onClose: () => void }) {
+  const [items, setItems] = useState<Media[] | null>(null);
+  const [page, setPage] = useState(1);
+  const [more, setMore] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const genres = catGenres(c, type);
+
+  useEffect(() => {
+    setItems(null); setPage(1); setMore(true);
+    if (!genres) return;
+    discover({ type, genres, page: 1 }).then(r => { setItems(r); setMore(r.length >= 18); }).catch(() => setItems([]));
+  }, [c.key, type]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const loadMore = async () => {
+    if (!genres || busy) return;
+    setBusy(true);
+    try {
+      const r = await discover({ type, genres, page: page + 1 });
+      setItems(p => { const seen = new Set((p ?? []).map(keyOf)); return [...(p ?? []), ...r.filter(m => !seen.has(keyOf(m)))]; });
+      setPage(page + 1); setMore(r.length >= 18);
+    } catch { setMore(false); }
+    setBusy(false);
+  };
+
+  return (
+    <>
+      <div className="pad" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
+        <button className="tap chip on" onClick={onClose} aria-label={`Quitar categoría ${c.es}`} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          {c.es}<span style={{ width: 12, height: 12, display: "grid" }}>{I.close}</span>
+        </button>
+        <div style={{ display: "flex", gap: 6 }}>
+          {(["tv", "movie"] as MediaType[]).map(t => (
+            <button key={t} className={`tap chip${type === t ? " on" : ""}`} aria-pressed={type === t} disabled={!catGenres(c, t)} onClick={() => setType(t)}
+              style={{ opacity: catGenres(c, t) ? 1 : 0.35 }}>{t === "tv" ? "Series" : "Pelis"}</button>
+          ))}
+        </div>
+      </div>
+      {!genres ? (
+        <div className="pad muted" style={{ textAlign: "center", padding: "30px" }}>Esta categoría no existe en {type === "tv" ? "series" : "pelis"}.</div>
+      ) : items === null ? (
+        <div className="grid">{Array.from({ length: 9 }).map((_, i) => <div key={i} className="skel" style={{ aspectRatio: "2 / 3" }} />)}</div>
+      ) : items.length ? (
+        <>
+          <div className="grid">{items.map(m => <MediaCard key={keyOf(m)} m={m} />)}</div>
+          {more && <div className="pad" style={{ marginTop: 16 }}><button className="tap btn ghost" onClick={loadMore} disabled={busy}>{busy ? "Cargando…" : "Ver más"}</button></div>}
+        </>
+      ) : (
+        <div className="pad muted" style={{ textAlign: "center", padding: "30px" }}>No hay nada en esta categoría todavía.</div>
+      )}
+    </>
+  );
+}
+
 export function Buscar() {
-  const [q, setQ] = useState("");
+  const [q, setQ0] = useState(lastQ);
+  const setQ = (v: string) => { lastQ = v; setQ0(v); };
+  const [browse, setBrowse0] = useState(lastCat);
+  const setBrowse = (v: typeof lastCat) => { lastCat = v; setBrowse0(v); };
+  const browseCat = CATEGORIES.find(c => c.key === browse?.key);
   const [res, setRes] = useState<Media[] | null>(null);
   const [trend, setTrend] = useState<Media[] | null>(null);
   const seq = useRef(0);
@@ -115,7 +177,7 @@ export function Buscar() {
       <form className="pad" role="search" onSubmit={e => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }} style={{ flexShrink: 0, marginBottom: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "13px 14px", borderRadius: 16, background: "var(--card)", border: "1px solid var(--line)" }}>
           <span style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.search}</span>
-          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Series, pelis…" aria-label="Buscar series y pelis" enterKeyHint="search"
+          <input autoFocus={!browse} value={q} onChange={e => setQ(e.target.value)} placeholder="Series, pelis…" aria-label="Buscar series y pelis" enterKeyHint="search"
             style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", fontSize: 16, color: "var(--ink)" }} />
           {q && <button type="button" className="tap" onClick={() => setQ("")} aria-label="Borrar" style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.close}</button>}
         </div>
@@ -134,7 +196,15 @@ export function Buscar() {
             <div className="pad muted" style={{ textAlign: "center", padding: "40px 30px" }}>No encontramos «{q}». Prueba con otro título o revisa cómo se escribe.</div>
           )
         ) : (
-          <>
+          browse && browseCat ? (
+            <Explorar c={browseCat} type={browse.type} setType={t => setBrowse({ key: browseCat.key, type: t })} onClose={() => setBrowse(null)} />
+          ) : <>
+            <div className="label pad" style={{ marginBottom: 10 }}>Categorías</div>
+            <div className="pad" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 22 }}>
+              {CATEGORIES.map(c => (
+                <button key={c.key} className="tap chip" onClick={() => setBrowse({ key: c.key, type: c.tv ? "tv" : "movie" })}>{c.es}</button>
+              ))}
+            </div>
             <div className="label pad" style={{ marginBottom: 10 }}>Tendencias</div>
             {trend ? <div className="grid">{trend.slice(0, 18).map(m => <MediaCard key={keyOf(m)} m={m} />)}</div>
               : <div className="grid">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel" style={{ aspectRatio: "2 / 3" }} />)}</div>}

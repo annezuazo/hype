@@ -5,6 +5,7 @@ import { Bienvenida, Cuenta, Plataformas } from "./screens/Onboarding";
 import { Buscar, Inicio } from "./screens/Home";
 import { Detalle } from "./screens/Detalle";
 import { Ajustes, QueVemos, Radar } from "./screens/More";
+import { Amigos, Match, Opiniones, Wrapped } from "./screens/Social";
 
 const SCREENS: Record<Screen, () => JSX.Element | null> = {
   bienvenida: Bienvenida,
@@ -16,6 +17,10 @@ const SCREENS: Record<Screen, () => JSX.Element | null> = {
   quevemos: QueVemos,
   radar: Radar,
   ajustes: Ajustes,
+  opiniones: Opiniones,
+  wrapped: Wrapped,
+  match: Match,
+  amigos: Amigos,
 };
 
 export function HypeApp({ framed }: { framed: boolean }) {

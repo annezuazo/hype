@@ -4,6 +4,7 @@ import { discover, whereToWatch } from "../api";
 import { keyOf, useHype } from "../store";
 import type { Media, MediaType, Provider } from "../types";
 import { shuffle } from "../util";
+import { catByKey, catFor, catGenres } from "../genres";
 import { DemoNote, Header, I, Poster, ProviderBadge } from "../components/ui";
 import { radarStatus } from "./Home";
 import { install, isIOS, isStandalone } from "../notify";
@@ -26,6 +27,8 @@ export function QueVemos() {
   const { myPlatforms, open, inRadar, addToRadar } = useHype();
   const [type, setType] = useState<MediaType>("tv");
   const [mood, setMood] = useState<string | null>(null);
+  const [cat, setCat] = useState<string | null>(null);
+  const [allCats, setAllCats] = useState(false);
   const [time, setTime] = useState(0);
   const [onlyMine, setOnlyMine] = useState(myPlatforms.length > 0);
   const [ideas, setIdeas] = useState<Media[] | null>(null);
@@ -36,7 +39,8 @@ export function QueVemos() {
   const ask = async () => {
     setLoading(true);
     const m = MOODS.find(x => x.key === mood);
-    const base = { type, genres: m ? m[type] : undefined, maxRuntime: type === "movie" && time ? time : undefined, providers: onlyMine ? myPlatforms : undefined };
+    const c = catByKey(cat);
+    const base = { type, genres: c ? catGenres(c, type) : m ? m[type] : undefined, maxRuntime: type === "movie" && time ? time : undefined, providers: onlyMine ? myPlatforms : undefined };
     try {
       let res = await discover({ ...base, page: 1 + Math.floor(Math.random() * 3) });
       if (res.length < 5) res = await discover({ ...base, page: 1 });
@@ -99,12 +103,20 @@ export function QueVemos() {
         )}
         <div className="label" style={{ marginBottom: 10 }}>Quiero ver</div>
         <div style={{ display: "flex", gap: 8 }}>
-          {(["tv", "movie"] as MediaType[]).map(t => <button key={t} className={`tap chip${type === t ? " on" : ""}`} aria-pressed={type === t} onClick={() => setType(t)}>{t === "tv" ? "Una serie" : "Una peli"}</button>)}
+          {(["tv", "movie"] as MediaType[]).map(t => <button key={t} className={`tap chip${type === t ? " on" : ""}`} aria-pressed={type === t} onClick={() => { setType(t); const c = catByKey(cat); if (c && !catGenres(c, t)) setCat(null); }}>{t === "tv" ? "Una serie" : "Una peli"}</button>)}
         </div>
 
         <div className="label" style={{ margin: "22px 0 10px" }}>Me apetece</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          {MOODS.map(m => <button key={m.key} className={`tap chip${mood === m.key ? " on" : ""}`} aria-pressed={mood === m.key} onClick={() => setMood(mood === m.key ? null : m.key)}>{m.label}</button>)}
+          {MOODS.map(m => <button key={m.key} className={`tap chip${mood === m.key ? " on" : ""}`} aria-pressed={mood === m.key} onClick={() => { setMood(mood === m.key ? null : m.key); setCat(null); }}>{m.label}</button>)}
+        </div>
+
+        <div className="label" style={{ margin: "22px 0 10px" }}>O elige categoría</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {(allCats ? catFor(type) : catFor(type).slice(0, 8)).map(c => (
+            <button key={c.key} className={`tap chip${cat === c.key ? " on" : ""}`} aria-pressed={cat === c.key} onClick={() => { setCat(cat === c.key ? null : c.key); setMood(null); }}>{c.es}</button>
+          ))}
+          {!allCats && <button className="tap chip" onClick={() => setAllCats(true)} style={{ color: "var(--fire-2)" }}>Ver todas ({catFor(type).length})</button>}
         </div>
 
         {type === "movie" && (
@@ -185,7 +197,14 @@ export function Radar() {
 // ─── Tú (ajustes) ───────────────────────────────────────────────────────────
 
 export function Ajustes() {
-  const { myPlatforms, platformNames, go, resetAll, radar, notify, isCloud, user, cloud, accessToken } = useHype();
+  const { myPlatforms, platformNames, go, resetAll, radar, notify, isCloud, user, cloud, accessToken, watched, publicName, deleteAccount } = useHype();
+  const [delStep, setDelStep] = useState(0);
+  const seenCount = Object.keys(watched).length;
+  const doDelete = async () => {
+    if (delStep < 2) { setDelStep(delStep + 1); return; }
+    const ok = await deleteAccount();
+    if (!ok) { notify({ title: "No se ha podido", text: "No hemos podido borrar la cuenta. Prueba otra vez." }); setDelStep(0); }
+  };
   const [push, setPush] = useState<PushState | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
   useEffect(() => { pushState().then(setPush).catch(() => setPush("unsupported")); }, []);
@@ -284,6 +303,16 @@ export function Ajustes() {
           </>
         )}
 
+        <div className="label" style={{ marginBottom: 6 }}>Lo tuyo en HYPE</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 22 }}>
+          {([["wrapped", "Tu Wrapped", `${new Date().getFullYear()}`], ["amigos", "Amigos", publicName ?? "Sigue a gente"], ["match", "Tu match", "Gustos parecidos"]] as const).map(([s, t, sub]) => (
+            <button key={s} className="tap" onClick={() => go(s)} style={{ padding: "14px 10px", borderRadius: 16, textAlign: "left", color: "var(--ink)", background: s === "wrapped" ? "var(--flame-deep)" : "var(--card)", border: s === "wrapped" ? 0 : "1px solid var(--line)" }}>
+              <span style={{ display: "block", font: "800 13.5px var(--sans)" }}>{t}</span>
+              <span style={{ display: "block", fontSize: 11.5, marginTop: 3, opacity: 0.8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</span>
+            </button>
+          ))}
+        </div>
+
         <div className="label" style={{ marginBottom: 6 }}>Mis plataformas</div>
         <button className="tap" onClick={() => go("plataformas")} style={row}>
           <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -296,6 +325,7 @@ export function Ajustes() {
 
         <div className="label" style={{ margin: "22px 0 6px" }}>Tu radar</div>
         <div style={row}><span style={{ fontSize: 14 }}>Títulos guardados</span><b>{radar.length}</b></div>
+        <div style={row}><span style={{ fontSize: 14 }}>Títulos vistos</span><b>{seenCount}</b></div>
         <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.5, paddingTop: 4 }}>
           {isCloud && user
             ? "Revisamos tu radar cada día y cada vez que abres la app. Si algo llega a tus plataformas, te avisamos."
@@ -315,6 +345,15 @@ export function Ajustes() {
             ? (confirm ? "Pulsa otra vez para cerrar sesión" : "Cerrar sesión")
             : (confirm ? "Pulsa otra vez para borrarlo todo" : "Borrar mis datos de este móvil")}
         </button>
+        {isCloud && user && (
+          <>
+            <button className="tap" onClick={doDelete}
+              style={{ width: "100%", marginTop: 10, padding: 14, borderRadius: 14, border: `1px solid ${delStep ? "#ff5a6e" : "transparent"}`, color: delStep ? "#ff8a98" : "var(--low)", font: "700 13px var(--sans)" }}>
+              {delStep === 0 ? "Borrar mi cuenta" : delStep === 1 ? "Se borrará todo: radar, vistos, opiniones y amigos. ¿Seguro?" : "Pulsa otra vez para borrarla para siempre"}
+            </button>
+            <div className="muted" style={{ fontSize: 11.5, lineHeight: 1.5, marginTop: 8, textAlign: "center" }}>Tus opiniones con llamas y tu nombre en HYPE los pueden ver otras personas con cuenta. Lo que marcas como visto sin opinar solo lo ves tú.</div>
+          </>
+        )}
       </div>
     </div>
   );

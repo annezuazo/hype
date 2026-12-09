@@ -3,6 +3,7 @@ import { IMG, cleanProviders, details, providerLink } from "../api";
 import { useHype } from "../store";
 import type { Detail, Provider } from "../types";
 import { I, Poster, ProviderBadge } from "../components/ui";
+import { SeenCard } from "./Social";
 
 function ProviderRow({ p, mine, href }: { p: Provider; mine: boolean; href?: string }) {
   const body = (
@@ -84,6 +85,7 @@ export function Detalle() {
             <span style={{ width: 18, height: 18, display: "grid" }}>{saved ? I.check : I.flame}</span>
             {saved ? "En tu radar" : "Me da HYPE · Añadir al radar"}
           </button>
+          {!showcase && <SeenCard d={d} m={m} />}
 
           <h2 className="h2" style={{ margin: "26px 0 6px" }}>Dónde verla</h2>
           {!d && !failed ? (

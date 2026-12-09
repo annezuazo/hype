@@ -1,0 +1,567 @@
+import { useEffect, useMemo, useState } from "react";
+import { useHype, keyOf } from "../store";
+import type { Detail, Media, WatchedItem } from "../types";
+import { CATEGORIES } from "../genres";
+import { Header, I, Poster } from "../components/ui";
+
+// ─── Piezas comunes ──────────────────────────────────────────────────────────
+
+const FLAME = "M12 2.5c2.2 4.3 6.5 6.4 6.5 11.6a6.5 6.5 0 0 1-13 0c0-3.2 1.8-5.3 3.2-6.4.1 2 1 3.3 2.3 3.6-.4-3.3.1-6.3 1-8.8z";
+const RATING_NAMES = ["Floja", "Normal", "Está bien", "Muy buena", "¡Me ha dado HYPE!"];
+export const REACTIONS = ["Me ha flipado", "Final brutal", "Lenta al principio", "La recomiendo", "No es para mí"];
+
+function Flames({ n, size = 14 }: { n: number; size?: number }) {
+  return (
+    <span style={{ display: "inline-flex", gap: 2 }} aria-label={`${n} de 5 llamas`}>
+      {[1, 2, 3, 4, 5].map(i => (
+        <svg key={i} width={size} height={size} viewBox="0 0 24 24" aria-hidden><path d={FLAME} fill={i <= n ? "var(--fire)" : "rgba(255,243,236,.16)"} /></svg>
+      ))}
+    </span>
+  );
+}
+
+export function Avatar({ name, hue, size = 34 }: { name: string; hue: number; size?: number }) {
+  return (
+    <span aria-hidden style={{ width: size, height: size, flexShrink: 0, borderRadius: "50%", display: "grid", placeItems: "center", background: `hsl(${hue} 62% 42%)`, color: "#fff", font: `800 ${Math.round(size * 0.42)}px var(--display)` }}>
+      {name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+const ago = (iso: string) => {
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  if (s < 3600) return `hace ${Math.max(1, Math.round(s / 60))} min`;
+  if (s < 86400) return `hace ${Math.round(s / 3600)} h`;
+  const d = Math.round(s / 86400);
+  return d === 1 ? "ayer" : `hace ${d} días`;
+};
+
+function NeedAccount({ what }: { what: string }) {
+  const { tab } = useHype();
+  return (
+    <div style={{ flex: 1, display: "grid", placeItems: "center", padding: "0 32px 40px", textAlign: "center" }}>
+      <div>
+        <div className="h2" style={{ fontSize: 20 }}>Necesitas una cuenta</div>
+        <p className="muted" style={{ fontSize: 14, margin: "10px 0 20px" }}>{what}</p>
+        <button className="tap btn ghost" onClick={() => tab("ajustes")}>Ir a «Tú»</button>
+      </div>
+    </div>
+  );
+}
+
+/** Pide el nombre que verán los demás (una vez) */
+function NameSetup() {
+  const { setPublicName, notify } = useHype();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ok = name.trim().length >= 2 && name.trim().length <= 30;
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ok || busy) return;
+    setBusy(true);
+    if (!(await setPublicName(name))) notify({ title: "No se ha podido", text: "Prueba otra vez en un momento." });
+    setBusy(false);
+  };
+  return (
+    <form onSubmit={save} className="pad" style={{ display: "grid", gap: 14, paddingTop: 10 }}>
+      <div className="h2" style={{ fontSize: 22 }}>¿Cómo te llamamos?</div>
+      <p className="muted" style={{ fontSize: 14, margin: 0 }}>Es el nombre que verán tus amigos y la gente que lea tus opiniones. Puedes cambiarlo cuando quieras.</p>
+      <label>
+        <span className="label" style={{ display: "block", marginBottom: 8 }}>Tu nombre en HYPE</span>
+        <input value={name} onChange={e => setName(e.target.value)} maxLength={30} placeholder="Ej.: Anne" autoComplete="nickname"
+          style={{ width: "100%", boxSizing: "border-box", padding: "14px 15px", borderRadius: 14, background: "var(--card)", border: "1px solid var(--line)", color: "var(--ink)", fontSize: 16, outline: "none" }} />
+      </label>
+      <button type="submit" className="tap btn primary" disabled={!ok || busy} style={{ opacity: ok ? 1 : 0.6 }}>{busy ? "Un momento…" : "GUARDAR"}</button>
+    </form>
+  );
+}
+
+// ─── En la ficha: "La he visto" + tu opinión ─────────────────────────────────
+
+export function SeenCard({ d, m }: { d: Detail | null; m: Media }) {
+  const { watched, markWatched, unmarkWatched, saveOpinion, isCloud, user, notify, go } = useHype();
+  const w = watched[keyOf(m)];
+  const [rating, setRating] = useState(w?.rating ?? 0);
+  const [reactions, setReactions] = useState<string[]>(w?.reactions ?? []);
+  const [body, setBody] = useState(w?.body ?? "");
+  const [spoiler, setSpoiler] = useState(w?.spoiler ?? false);
+  const [busy, setBusy] = useState(false);
+  const published = !!w?.rating && w.rating === rating && (w.body ?? "") === body.trim() && w.spoiler === spoiler && w.reactions.join() === reactions.join();
+  const social = isCloud && !!user;
+
+  useEffect(() => { setRating(w?.rating ?? 0); setReactions(w?.reactions ?? []); setBody(w?.body ?? ""); setSpoiler(w?.spoiler ?? false); }, [keyOf(m)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const publish = async () => {
+    if (!rating || busy) return;
+    setBusy(true);
+    const ok = await saveOpinion(m, { rating, reactions, body, spoiler });
+    setBusy(false);
+    notify(ok ? { title: social ? "¡Publicada!" : "Guardada", text: social ? "Tu opinión ya la pueden leer los demás." : "Tu opinión se ha guardado en este móvil." } : { title: "No se ha podido", text: "Revisa la conexión y vuelve a probar." });
+  };
+
+  return (
+    <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
+      <button className="tap" disabled={!d} onClick={() => (w ? unmarkWatched(m) : d && markWatched(d))} aria-pressed={!!w}
+        style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, width: "100%", minHeight: 52, borderRadius: 16, font: "800 15px var(--sans)",
+          ...(w ? { border: 0, background: "var(--flash)", color: "var(--on-flash)" } : { border: "1px solid var(--line)", background: "transparent", color: "var(--ink)", opacity: d ? 1 : 0.5 }) }}>
+        <span style={{ width: 18, height: 18, display: "grid" }}>{I.check}</span>
+        {w ? "La he visto" : "¿La has visto? Márcala"}
+      </button>
+
+      {w && (
+        <div style={{ display: "grid", gap: 14, padding: 16, borderRadius: 20, background: "var(--card)", border: "1px solid var(--line)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+            <span style={{ font: "800 15px var(--display)", letterSpacing: "-.02em" }}>¿Qué te ha parecido?</span>
+            <span style={{ font: "800 12.5px var(--sans)", color: "var(--fire-2)" }}>{rating ? RATING_NAMES[rating - 1] : ""}</span>
+          </div>
+          <div role="group" aria-label="Valoración" style={{ display: "flex", gap: 6 }}>
+            {[1, 2, 3, 4, 5].map(n => (
+              <button key={n} className="tap" onClick={() => setRating(n)} aria-label={`${n} llamas`} aria-pressed={rating === n}
+                style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: "var(--raised)", display: "grid", placeItems: "center" }}>
+                <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden><path d={FLAME} fill={n <= rating ? "var(--fire)" : "rgba(255,243,236,.16)"} /></svg>
+              </button>
+            ))}
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+            {REACTIONS.map(r => {
+              const on = reactions.includes(r);
+              return <button key={r} className={`tap chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => setReactions(on ? reactions.filter(x => x !== r) : [...reactions, r])} style={{ fontSize: 12.5 }}>{r}</button>;
+            })}
+          </div>
+          <label>
+            <span className="label" style={{ display: "block", marginBottom: 8 }}>Tu opinión (opcional)</span>
+            <textarea value={body} onChange={e => setBody(e.target.value.slice(0, 600))} rows={3} placeholder="Cuéntalo sin destripar nada…"
+              style={{ width: "100%", boxSizing: "border-box", resize: "none", borderRadius: 14, border: "1px solid var(--line)", background: "var(--bg)", color: "var(--ink)", padding: "12px 14px", fontSize: 15, fontFamily: "inherit", outline: "none" }} />
+          </label>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <button className="tap" role="switch" aria-checked={spoiler} onClick={() => setSpoiler(s => !s)} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, font: "700 13px var(--sans)", color: "var(--ink)" }}>
+              <span style={{ width: 42, height: 24, borderRadius: 12, padding: 3, boxSizing: "border-box", background: spoiler ? "var(--fire)" : "var(--raised)", transition: "background .2s" }}>
+                <span style={{ display: "block", width: 18, height: 18, borderRadius: 9, background: "#fff", transform: `translateX(${spoiler ? 18 : 0}px)`, transition: "transform .2s" }} />
+              </span>
+              Tiene spoilers
+            </button>
+            <button className="tap" onClick={publish} disabled={!rating || busy || published}
+              style={{ minHeight: 44, padding: "0 20px", borderRadius: 999, border: 0, background: published ? "var(--raised)" : "var(--flame-deep)", color: "#fff", font: "800 13.5px var(--sans)", opacity: rating ? 1 : 0.5 }}>
+              {busy ? "…" : published ? "Publicada ✓" : social ? "Publicar" : "Guardar"}
+            </button>
+          </div>
+          {!social && <div className="muted" style={{ fontSize: 12 }}>Sin cuenta, tu opinión solo se guarda en este móvil.</div>}
+        </div>
+      )}
+
+      {social && (
+        <button className="tap" onClick={() => go("opiniones")} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", borderRadius: 16, background: "var(--card)", border: "1px solid var(--line)", color: "var(--ink)", textAlign: "left" }}>
+          <span style={{ font: "800 14px var(--sans)" }}>Opiniones de la gente</span>
+          <span style={{ width: 16, height: 16, display: "grid", color: "var(--fire-2)", transform: "rotate(180deg)" }}>{I.back}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ─── Opiniones de la gente ───────────────────────────────────────────────────
+
+type Review = { id: number; user_id: string; rating: number; reactions: string[]; body: string | null; spoiler: boolean; updated_at: string; name: string; hue: number; likes: number; liked: boolean };
+
+export function Opiniones() {
+  const { current, cloud, user, following } = useHype();
+  const [list, setList] = useState<Review[] | null>(null);
+  const [tab, setTab] = useState<"todas" | "sin" | "amigos">("todas");
+  const [open, setOpen] = useState<Record<number, boolean>>({});
+
+  useEffect(() => {
+    if (!cloud || !current || !user) return;
+    (async () => {
+      const { data: rows } = await cloud.from("watched").select("id,user_id,rating,reactions,body,spoiler,updated_at")
+        .eq("media_type", current.type).eq("tmdb_id", current.id).not("rating", "is", null).order("updated_at", { ascending: false }).limit(60);
+      const ids = (rows ?? []).map(r => r.id);
+      const users = [...new Set((rows ?? []).map(r => r.user_id))];
+      const [{ data: profs }, { data: likes }] = await Promise.all([
+        users.length ? cloud.from("public_profiles").select("id,name,hue").in("id", users) : Promise.resolve({ data: [] as any[] }),
+        ids.length ? cloud.from("review_likes").select("watched_id,user_id").in("watched_id", ids) : Promise.resolve({ data: [] as any[] }),
+      ]);
+      const P = new Map((profs ?? []).map((p: any) => [p.id, p]));
+      setList((rows ?? []).map((r: any) => ({
+        ...r, name: r.user_id === user.id ? "Tú" : P.get(r.user_id)?.name ?? "Alguien de HYPE", hue: P.get(r.user_id)?.hue ?? 20,
+        likes: (likes ?? []).filter((l: any) => l.watched_id === r.id).length, liked: (likes ?? []).some((l: any) => l.watched_id === r.id && l.user_id === user.id),
+      })));
+    })().catch(() => setList([]));
+  }, [cloud, current, user]);
+
+  const toggleLike = async (r: Review) => {
+    if (!cloud || !user) return;
+    setList(l => l && l.map(x => (x.id === r.id ? { ...x, liked: !r.liked, likes: x.likes + (r.liked ? -1 : 1) } : x)));
+    if (r.liked) await cloud.from("review_likes").delete().eq("watched_id", r.id).eq("user_id", user.id);
+    else await cloud.from("review_likes").insert({ watched_id: r.id });
+  };
+
+  if (!current) return null;
+  if (!cloud || !user) return <div className="screen"><Header back title="Opiniones" /><NeedAccount what="Para leer y publicar opiniones, crea una cuenta o entra en la tuya." /></div>;
+  const all = list ?? [];
+  const avg = all.length ? all.reduce((a, r) => a + r.rating, 0) / all.length : 0;
+  const shown = all.filter(r => tab === "todas" || (tab === "sin" && !r.spoiler) || (tab === "amigos" && following.includes(r.user_id)));
+
+  return (
+    <div className="screen">
+      <Header back title="Opiniones" />
+      <div className="scroll" style={{ padding: "0 20px 20px" }}>
+        <div className="muted" style={{ fontSize: 13, marginTop: -6, marginBottom: 14 }}>{current.title}</div>
+        {list === null ? <div className="skel" style={{ height: 120, borderRadius: 20 }} /> : all.length === 0 ? (
+          <div style={{ padding: 18, borderRadius: 20, background: "var(--card)", border: "1px solid var(--line)", fontSize: 14 }}>
+            <b>Aún no hay opiniones.</b>
+            <div className="muted" style={{ marginTop: 4 }}>Si la has visto, márcala en la ficha y sé la primera persona en opinar.</div>
+          </div>
+        ) : (
+          <>
+            <div style={{ display: "flex", gap: 18, alignItems: "center", padding: 16, borderRadius: 20, background: "var(--card)", border: "1px solid var(--line)" }}>
+              <div style={{ display: "grid", justifyItems: "center", gap: 4 }}>
+                <span style={{ font: "900 40px/1 var(--display)", letterSpacing: "-.05em" }}>{avg.toFixed(1).replace(".", ",")}</span>
+                <Flames n={Math.round(avg)} />
+                <span className="muted" style={{ fontSize: 11.5 }}>{all.length} opinion{all.length === 1 ? "" : "es"}</span>
+              </div>
+              <div style={{ flex: 1, display: "grid", gap: 5 }}>
+                {[5, 4, 3, 2, 1].map(n => {
+                  const pct = (all.filter(r => r.rating === n).length / all.length) * 100;
+                  return (
+                    <div key={n} style={{ display: "flex", alignItems: "center", gap: 8, font: "700 11px var(--sans)", color: "var(--mid)" }}>
+                      <span style={{ width: 8 }}>{n}</span>
+                      <span style={{ flex: 1, height: 6, borderRadius: 3, background: "var(--raised)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: `${pct}%`, background: "var(--flame)" }} /></span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div role="group" aria-label="Filtrar" style={{ display: "flex", gap: 8, margin: "14px 0" }}>
+              {([["todas", "Todas"], ["sin", "Sin spoilers"], ["amigos", "Amigos"]] as const).map(([k, l]) => (
+                <button key={k} className={`tap chip${tab === k ? " on" : ""}`} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>
+              ))}
+            </div>
+            <div style={{ display: "grid", gap: 10 }}>
+              {shown.length === 0 && <div className="muted" style={{ fontSize: 14, padding: "10px 0" }}>{tab === "amigos" ? "Ninguno de tus amigos ha opinado todavía." : "No hay opiniones con este filtro."}</div>}
+              {shown.map(r => {
+                const hidden = r.spoiler && !open[r.id] && r.user_id !== user.id;
+                return (
+                  <article key={r.id} style={{ padding: "13px 14px", borderRadius: 18, background: "var(--card)", border: "1px solid var(--line)", display: "grid", gap: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <Avatar name={r.name} hue={r.hue} />
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ display: "block", font: "800 13.5px var(--sans)" }}>{r.name}{following.includes(r.user_id) && <span style={{ color: "var(--fire-2)", fontWeight: 700 }}> · amiga/o</span>}</span>
+                        <span className="muted" style={{ display: "block", fontSize: 11.5 }}>{ago(r.updated_at)}</span>
+                      </span>
+                      <Flames n={r.rating} size={13} />
+                    </div>
+                    {r.reactions.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{r.reactions.map(x => <span key={x} style={{ padding: "4px 9px", borderRadius: 999, background: "rgba(255,90,31,.14)", color: "#ffb98a", font: "700 11.5px var(--sans)" }}>{x}</span>)}</div>}
+                    {r.body && (hidden ? (
+                      <button className="tap" onClick={() => setOpen(o => ({ ...o, [r.id]: true }))} style={{ textAlign: "left", padding: "10px 12px", minHeight: 44, borderRadius: 12, border: "1px dashed rgba(255,90,31,.5)", background: "rgba(255,90,31,.08)", color: "#ffb98a", font: "700 13px var(--sans)" }}>
+                        Contiene spoilers · Toca para leer
+                      </button>
+                    ) : <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: "rgba(255,243,236,.9)" }}>{r.body}</p>)}
+                    <button className="tap" onClick={() => toggleLike(r)} aria-pressed={r.liked} disabled={r.user_id === user.id}
+                      style={{ justifySelf: "start", display: "flex", alignItems: "center", gap: 6, minHeight: 32, font: "700 12px var(--sans)", color: r.liked ? "var(--fire-2)" : "var(--mid)" }}>
+                      {r.liked ? "♥" : "♡"} {r.likes}
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── HYPE Wrapped ────────────────────────────────────────────────────────────
+
+const GENRE_NAME = new Map<number, string>();
+for (const c of CATEGORIES) for (const id of [...(c.movie ?? []), ...(c.tv ?? [])]) if (!GENRE_NAME.has(id)) GENRE_NAME.set(id, c.es);
+
+export function wrappedStats(items: WatchedItem[]) {
+  const year = new Date().getFullYear();
+  const list = items.filter(w => new Date(w.at).getFullYear() === year);
+  const minutes = list.reduce((a, w) => a + (w.minutes || 0), 0);
+  const counts = new Map<number, number>();
+  for (const w of list) for (const g of w.genres) counts.set(g, (counts.get(g) ?? 0) + 1);
+  const topGenre = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  const rated = list.filter(w => w.rating);
+  const avg = rated.length ? rated.reduce((a, w) => a + (w.rating ?? 0), 0) / rated.length : 0;
+  const top = [...list].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.at - a.at).slice(0, 5);
+  const series = list.filter(w => w.type === "tv").length;
+  const hours = Math.round(minutes / 60);
+  const persona =
+    hours >= 60 ? { name: "Modo maratón", text: "Cuando algo te engancha, no hay quien te pare. El sofá ya tiene tu forma." }
+    : rated.length >= 3 && avg <= 3 ? { name: "Crítica sin piedad", text: "No regalas ni una llama. Si algo te gusta, es que es bueno de verdad." }
+    : rated.length >= 3 && avg >= 4.3 ? { name: "Corazón en llamas", text: "Lo vives todo a tope. Si te da hype, lo sabe todo el mundo." }
+    : counts.size >= 5 ? { name: "Explorador de géneros", text: "Hoy terror, mañana comedia, pasado un documental. Tú lo ves todo." }
+    : series > list.length / 2 ? { name: "Fan de las series", text: "Lo tuyo son las historias largas: personajes que acaban siendo de la familia." }
+    : { name: "Cinéfilo de sofá", text: "Una buena peli, una manta y nadie que hable durante la película." };
+  return { year, count: list.length, hours, days: Math.round((minutes / 60 / 24) * 10) / 10, series, movies: list.length - series,
+    genre: topGenre ? GENRE_NAME.get(topGenre[0]) ?? "Variado" : null, genrePct: topGenre && list.length ? Math.round((topGenre[1] / list.length) * 100) : 0,
+    top, rated: rated.length, persona };
+}
+
+export function Wrapped() {
+  const { watched, back } = useHype();
+  const s = useMemo(() => wrappedStats(Object.values(watched)), [watched]);
+  const [page, setPage] = useState(0);
+  const pages = 3;
+
+  if (s.count === 0) {
+    return (
+      <div className="screen">
+        <Header back title="Tu Wrapped" />
+        <div style={{ flex: 1, display: "grid", placeItems: "center", padding: "0 32px 40px", textAlign: "center" }}>
+          <div>
+            <div className="h2" style={{ fontSize: 20 }}>Tu Wrapped {s.year} aún está vacío</div>
+            <p className="muted" style={{ fontSize: 14, margin: "10px 0 0" }}>Marca «La he visto» en las fichas de lo que veas y ponle llamas. Aquí aparecerá tu año en series y pelis.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const share = async () => {
+    const text = `Mi ${s.year} en HYPE: ${s.hours} horas, ${s.count} títulos${s.genre ? `, sobre todo ${s.genre.toLowerCase()}` : ""}. Soy «${s.persona.name}» 🔥`;
+    try { if (navigator.share) await navigator.share({ title: "HYPE Wrapped", text, url: location.origin }); else await navigator.clipboard.writeText(`${text} ${location.origin}`); } catch { /* cancelado */ }
+  };
+
+  const bg = ["linear-gradient(160deg, #ff8a3d 0%, #e94a0e 38%, #d81f58 72%, #5a0f2c 100%)", "radial-gradient(420px 360px at 100% 0%, rgba(31,111,139,.55), transparent 70%), var(--bg)", "var(--bg)"][page];
+  const next = () => setPage(p => Math.min(pages - 1, p + 1));
+  const prev = () => setPage(p => Math.max(0, p - 1));
+
+  return (
+    <div className="screen" style={{ background: bg, transition: "background .4s", position: "relative" }}>
+      <div style={{ display: "flex", gap: 5, padding: "14px 18px 0" }}>
+        {Array.from({ length: pages }).map((_, i) => <span key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: i <= page ? "#fff" : "rgba(255,255,255,.3)" }} />)}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 18px 0" }}>
+        <span style={{ font: "900 17px var(--display)", letterSpacing: "-.04em" }}>HYPE <span style={{ font: "800 11px var(--sans)", letterSpacing: ".2em" }}>WRAPPED {s.year}</span></span>
+        <button className="tap icon-btn" onClick={back} aria-label="Cerrar" style={{ border: 0, background: "rgba(0,0,0,.25)" }}>{I.close}</button>
+      </div>
+
+      <div key={page} className="a-rise" style={{ flex: 1, display: "flex", flexDirection: "column", padding: "0 22px 18px", minHeight: 0, overflow: "auto" }}>
+        {page === 0 && (
+          <>
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+              <p style={{ margin: 0, font: "700 19px var(--sans)" }}>Este año te has pasado</p>
+              <div style={{ font: "900 clamp(96px, 34vw, 140px)/0.9 var(--display)", letterSpacing: "-.07em", marginTop: 4 }}>{s.hours}</div>
+              <p style={{ margin: "6px 0 0", font: "800 24px/1.15 var(--display)", letterSpacing: "-.04em" }}>hora{s.hours === 1 ? "" : "s"} viendo series y pelis</p>
+              <p style={{ margin: "16px 0 0", fontSize: 15.5, lineHeight: 1.45, opacity: 0.92 }}>{s.days >= 1 ? `Son ${String(s.days).replace(".", ",")} días enteros sin levantarte del sofá. Respeto.` : "Y el año aún no ha terminado."}</p>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+              {[[s.count, "títulos"], [s.series, "series"], [s.movies, "pelis"]].map(([n, l]) => (
+                <div key={l} style={{ padding: "14px 12px", borderRadius: 18, background: "rgba(18,12,10,.28)" }}>
+                  <div style={{ font: "900 24px var(--display)", letterSpacing: "-.04em" }}>{n}</div>
+                  <div style={{ font: "700 12px var(--sans)", marginTop: 4 }}>{l}</div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        {page === 1 && (
+          <>
+            <p style={{ margin: "30px 0 0", font: "700 17px var(--sans)", color: "var(--mid)" }}>{s.genre ? "Tu género del año" : "Tu año"}</p>
+            <h1 style={{ margin: "6px 0 0", font: "900 50px/0.95 var(--display)", letterSpacing: "-.06em", color: "var(--fire)" }}>{s.genre ?? "Variado"}</h1>
+            {s.genre && <p style={{ margin: "12px 0 0", fontSize: 15, lineHeight: 1.45, color: "var(--mid)" }}>El {s.genrePct} % de lo que has visto.</p>}
+            <h2 className="label" style={{ margin: "28px 0 12px" }}>Tu top {Math.min(5, s.top.length)}</h2>
+            <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
+              {s.top.map((w, i) => (
+                <li key={keyOf(w)} style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                  <span style={{ width: 24, font: "900 21px var(--display)", color: "var(--flash)" }}>{i + 1}</span>
+                  <span style={{ width: 42, flexShrink: 0 }}><Poster m={{ id: w.id, title: w.title, poster: w.poster }} width={42} /></span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", font: "800 15px var(--sans)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{w.title}</span>
+                    <span className="muted" style={{ fontSize: 12 }}>{w.type === "movie" ? "Peli" : "Serie"}{w.rating ? ` · ${w.rating} llama${w.rating === 1 ? "" : "s"}` : ""}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+        {page === 2 && (
+          <>
+            <div style={{ marginTop: 26, padding: "24px 22px", borderRadius: 28, background: "var(--flash)", color: "var(--on-flash)" }}>
+              <p style={{ margin: 0, font: "800 12px var(--sans)", letterSpacing: ".18em", textTransform: "uppercase" }}>Tu personalidad HYPE</p>
+              <h1 style={{ margin: "10px 0 0", font: "900 34px/1 var(--display)", letterSpacing: "-.05em" }}>{s.persona.name}</h1>
+              <p style={{ margin: "12px 0 0", fontSize: 15, lineHeight: 1.45 }}>{s.persona.text}</p>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10, marginTop: 14 }}>
+              {[[s.rated, "opiniones con llamas"], [s.count, "títulos vistos"]].map(([n, l]) => (
+                <div key={l} style={{ padding: "16px 14px", borderRadius: 20, background: "var(--card)", border: "1px solid var(--line)" }}>
+                  <div style={{ font: "900 28px var(--display)", color: "var(--fire)" }}>{n}</div>
+                  <div style={{ font: "700 13px var(--sans)", marginTop: 6 }}>{l}</div>
+                </div>
+              ))}
+            </div>
+            <button className="tap btn primary" onClick={share} style={{ marginTop: "auto" }}>Compartir mi Wrapped</button>
+          </>
+        )}
+      </div>
+      {/* Toca a la izquierda para volver, a la derecha para seguir */}
+      {page > 0 && <button aria-label="Anterior" onClick={prev} style={{ position: "absolute", left: 0, top: 90, bottom: 120, width: "30%", background: "transparent", border: 0 }} />}
+      {page < pages - 1 && <button aria-label="Siguiente" onClick={next} style={{ position: "absolute", right: 0, top: 90, bottom: 120, width: "70%", background: "transparent", border: 0 }} />}
+      {page < pages - 1 && <div style={{ textAlign: "center", font: "700 12.5px var(--sans)", opacity: 0.8, paddingBottom: 16 }}>Toca para seguir →</div>}
+    </div>
+  );
+}
+
+// ─── Tu match ────────────────────────────────────────────────────────────────
+
+type Candidate = { user_id: string; name: string; hue: number; score: number; shared: { title: string; poster: string | null }[] };
+
+export function Match() {
+  const { cloud, user, publicName, following, follow, unfollow } = useHype();
+  const [list, setList] = useState<Candidate[] | null>(null);
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (!cloud || !user || !publicName) return;
+    cloud.rpc("match_candidates").then(({ data, error }) => setList(error ? [] : (data as Candidate[]) ?? []));
+  }, [cloud, user, publicName]);
+
+  if (!cloud || !user) return <div className="screen"><Header back title="Tu match" /><NeedAccount what="Para encontrar gente con tus mismos gustos, crea una cuenta o entra en la tuya." /></div>;
+  if (!publicName) return <div className="screen"><Header back title="Tu match" /><NameSetup /></div>;
+  const c = list && list.length ? list[i % list.length] : null;
+  const on = c ? following.includes(c.user_id) : false;
+
+  return (
+    <div className="screen" style={{ background: "radial-gradient(380px 320px at 50% 18%, rgba(255,90,31,.3), transparent 70%), var(--bg)" }}>
+      <Header back title="Tu match" right={list && list.length > 1 ? <span className="chip" style={{ fontSize: 12 }}>{(i % list.length) + 1} de {list.length}</span> : undefined} />
+      {list === null ? <div className="pad"><div className="skel" style={{ height: 300, borderRadius: 24 }} /></div> : !c ? (
+        <div style={{ flex: 1, display: "grid", placeItems: "center", padding: "0 32px 40px", textAlign: "center" }}>
+          <div>
+            <div className="h2" style={{ fontSize: 20 }}>Aún no hay nadie con tus gustos</div>
+            <p className="muted" style={{ fontSize: 14, margin: "10px 0 0" }}>Marca lo que ves, ponle llamas y guarda cosas en tu radar. Cuanto más uses HYPE, mejores matches.</p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="scroll pad" style={{ paddingBottom: 14 }}>
+            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", marginTop: 12, position: "relative", height: 120 }}>
+              <span style={{ marginRight: -18, border: "4px solid var(--bg)", borderRadius: "50%" }}><Avatar name={publicName} hue={[...publicName].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 360} size={104} /></span>
+              <span style={{ border: "4px solid var(--bg)", borderRadius: "50%" }}><Avatar name={c.name} hue={c.hue} size={104} /></span>
+              <span style={{ position: "absolute", bottom: -4, left: "50%", transform: "translateX(-50%)", width: 44, height: 44, borderRadius: "50%", background: "var(--flash)", display: "grid", placeItems: "center", border: "4px solid var(--bg)" }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path d={FLAME} fill="#e94a0e" /></svg>
+              </span>
+            </div>
+            <div style={{ textAlign: "center", marginTop: 22 }}>
+              <div style={{ font: "900 46px/1 var(--display)", letterSpacing: "-.06em", color: "var(--fire)" }}>{c.shared.length}</div>
+              <div className="label" style={{ marginTop: 6 }}>cosa{c.shared.length === 1 ? "" : "s"} en común</div>
+              <div style={{ font: "800 22px var(--display)", letterSpacing: "-.03em", marginTop: 14 }}>{c.name}</div>
+            </div>
+            <div style={{ marginTop: 20, padding: 16, borderRadius: 22, background: "var(--card)", border: "1px solid var(--line)" }}>
+              <div className="label">Os ha dado hype lo mismo</div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 12 }}>
+                {c.shared.slice(0, 3).map(s => (
+                  <span key={s.title} style={{ minWidth: 0 }}>
+                    <Poster m={{ id: 0, title: s.title, poster: s.poster }} width={90} />
+                    <span style={{ display: "block", font: "700 11.5px var(--sans)", marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.title}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: 10, padding: "10px 20px 14px", flexShrink: 0 }}>
+            <button className="tap btn ghost" onClick={() => setI(n => n + 1)} disabled={list!.length < 2}>Otra persona</button>
+            <button className={`tap btn ${on ? "ghost" : "primary"}`} onClick={() => (on ? unfollow(c.user_id) : follow(c.user_id))}>{on ? "Siguiendo ✓" : `Seguir a ${c.name}`}</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ─── Amigos ──────────────────────────────────────────────────────────────────
+
+type FeedItem = { id: number; user_id: string; title: string; poster: string | null; tmdb_id: number; media_type: "movie" | "tv"; rating: number; updated_at: string };
+type Plan = { tmdb_id: number; media_type: "movie" | "tv"; title: string; poster: string | null; friends: string[] };
+
+export function Amigos() {
+  const { cloud, user, publicName, following, go, open, notify } = useHype();
+  const [people, setPeople] = useState<{ id: string; name: string; hue: number }[]>([]);
+  const [feed, setFeed] = useState<FeedItem[] | null>(null);
+  const [plans, setPlans] = useState<Plan[]>([]);
+
+  useEffect(() => {
+    if (!cloud || !user || !publicName) return;
+    (async () => {
+      if (!following.length) { setPeople([]); setFeed([]); setPlans([]); return; }
+      const [{ data: p }, { data: f }, { data: pl }] = await Promise.all([
+        cloud.from("public_profiles").select("id,name,hue").in("id", following),
+        cloud.from("watched").select("id,user_id,title,poster,tmdb_id,media_type,rating,updated_at").in("user_id", following).not("rating", "is", null).order("updated_at", { ascending: false }).limit(20),
+        cloud.rpc("friends_plans"),
+      ]);
+      setPeople((p as any[]) ?? []); setFeed((f as FeedItem[]) ?? []); setPlans((pl as Plan[]) ?? []);
+    })().catch(() => setFeed([]));
+  }, [cloud, user, publicName, following]);
+
+  const invite = async () => {
+    const text = "Te invito a HYPE: guardas las series y pelis que te dan hype y te avisa cuando llegan a tus plataformas.";
+    try {
+      if (navigator.share) await navigator.share({ title: "HYPE", text, url: location.origin });
+      else { await navigator.clipboard.writeText(`${text} ${location.origin}`); notify({ title: "Enlace copiado", text: "Pégalo en el grupo de tu cuadrilla." }); }
+    } catch { /* cancelado */ }
+  };
+
+  if (!cloud || !user) return <div className="screen"><Header back title="Amigos" /><NeedAccount what="Para seguir a tus amigos y ver qué están viendo, crea una cuenta o entra en la tuya." /></div>;
+  if (!publicName) return <div className="screen"><Header back title="Amigos" /><NameSetup /></div>;
+  const nameOf = (id: string) => people.find(p => p.id === id);
+
+  return (
+    <div className="screen">
+      <Header back title="Amigos" />
+      <div className="scroll" style={{ padding: "0 20px 16px", display: "grid", gap: 16, alignContent: "start" }}>
+        {people.length > 0 && (
+          <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 2 }}>
+            {people.map(p => (
+              <span key={p.id} style={{ display: "grid", justifyItems: "center", gap: 6, width: 58, flexShrink: 0 }}>
+                <span style={{ padding: 3, borderRadius: "50%", background: "var(--flame)" }}><span style={{ display: "block", border: "3px solid var(--bg)", borderRadius: "50%" }}><Avatar name={p.name} hue={p.hue} size={46} /></span></span>
+                <span style={{ font: "700 11.5px var(--sans)", color: "var(--mid)", maxWidth: 58, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {plans.map(pl => (
+          <button key={`${pl.media_type}-${pl.tmdb_id}`} className="tap" onClick={() => open({ id: pl.tmdb_id, type: pl.media_type, title: pl.title, poster: pl.poster })}
+            style={{ display: "flex", gap: 14, alignItems: "center", padding: 14, borderRadius: 20, textAlign: "left", color: "var(--ink)", background: "linear-gradient(135deg, rgba(255,122,47,.22), rgba(216,31,88,.18))", border: "1px solid rgba(255,90,31,.35)" }}>
+            <span style={{ width: 50, flexShrink: 0 }}><Poster m={{ id: pl.tmdb_id, title: pl.title, poster: pl.poster }} width={50} /></span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span className="label" style={{ display: "block", color: "#ffb98a" }}>Plan con {pl.friends.join(" y ")}</span>
+              <span style={{ display: "block", font: "800 15px var(--sans)", marginTop: 4 }}>«{pl.title}»</span>
+              <span className="muted" style={{ display: "block", fontSize: 12.5, marginTop: 2 }}>La tenéis en el radar a la vez</span>
+            </span>
+          </button>
+        ))}
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <button className="tap btn ghost" onClick={() => go("match")} style={{ fontSize: 13.5 }}>Encuentra tu match</button>
+          <button className="tap btn primary" onClick={invite} style={{ fontSize: 13.5 }}>Invitar amigos</button>
+        </div>
+
+        <h2 className="label" style={{ margin: "6px 0 0" }}>Lo último</h2>
+        {feed === null ? <div className="skel" style={{ height: 140 }} /> : feed.length === 0 ? (
+          <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
+            {following.length ? "Tus amigos aún no han opinado nada." : "Todavía no sigues a nadie. Busca tu match o invita a tu cuadrilla para ver aquí lo que ven."}
+          </div>
+        ) : (
+          <div>
+            {feed.map(f => {
+              const p = nameOf(f.user_id);
+              return (
+                <button key={f.id} className="tap" onClick={() => open({ id: f.tmdb_id, type: f.media_type, title: f.title, poster: f.poster })}
+                  style={{ display: "flex", gap: 12, alignItems: "center", width: "100%", padding: "12px 0", borderTop: "1px solid var(--line)", textAlign: "left", color: "var(--ink)" }}>
+                  <Avatar name={p?.name ?? "?"} hue={p?.hue ?? 20} size={36} />
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.4 }}>
+                    <b>{p?.name ?? "Alguien"}</b> le ha dado {f.rating} llama{f.rating === 1 ? "" : "s"} a <b>{f.title}</b>
+                    <span className="muted" style={{ display: "block", fontSize: 12 }}>{ago(f.updated_at)}</span>
+                  </span>
+                  <span style={{ width: 34, flexShrink: 0 }}><Poster m={{ id: f.tmdb_id, title: f.title, poster: f.poster }} width={34} /></span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -50,6 +50,23 @@ const es = {
   "f.titulo": "Dale al play.",
   "pie.txt": "HYPE · series y pelis",
   "pie.datos": "Datos de pelis y series: TMDB · Disponibilidad: JustWatch",
+  "nav.cat": "Categorías", "nav.tienda": "Tienda",
+  "c.titulo": "Todas las categorías",
+  "c.desc": "Thriller, suspense, terror, comedia, anime… Elige una y mira lo que más se ve ahora mismo.",
+  "c.series": "Series", "c.pelis": "Pelis",
+  "t.kicker": "HYPE STORE · DROP 01",
+  "t.titulo": "Ropa para maratones",
+  "t.desc": "Camisetas, sudaderas y gorras con el fuego de HYPE. Primera edición, muy limitada.",
+  "t.ver": "Ver la tienda",
+  "s.heroT": "Ropa para maratones",
+  "s.heroD": "Diseñada para el sofá, el bus y la cola del cine. Sale muy pronto: apúntate y te avisamos los primeros.",
+  "s.todo": "Todo", "s.camis": "Camisetas", "s.sudas": "Sudaderas", "s.acc": "Accesorios",
+  "s.pronto": "Próximamente", "s.avisame": "Avísame cuando salga", "s.color": "Color", "s.talla": "Talla",
+  "s.email": "Tu correo", "s.ok": "¡Hecho! Te avisaremos en cuanto salga.", "s.err": "No se ha podido guardar. Prueba otra vez.",
+  "s.mal": "Revisa el correo.", "s.cerrar": "Cerrar", "s.precio": "Precio previsto",
+  "s.cinta": "EDICIÓN LIMITADA · DROP 01 · PRÓXIMAMENTE · HECHO PARA MARATONES",
+  "s.legal": "Al apuntarte aceptas que guardemos tu correo solo para avisarte de la tienda. Puedes pedir que lo borremos cuando quieras.",
+  "s.volver": "Volver a HYPE",
 };
 
 const eu: typeof es = {
@@ -99,6 +116,23 @@ const eu: typeof es = {
   "f.titulo": "Eman play-ari.",
   "pie.txt": "HYPE · telesailak eta filmak",
   "pie.datos": "Filmen eta telesailen datuak: TMDB · Erabilgarritasuna: JustWatch",
+  "nav.cat": "Kategoriak", "nav.tienda": "Denda",
+  "c.titulo": "Kategoria guztiak",
+  "c.desc": "Thrillerra, suspensea, beldurra, komedia, animea… Aukeratu bat eta ikusi zer den ikusiena orain.",
+  "c.series": "Telesailak", "c.pelis": "Filmak",
+  "t.kicker": "HYPE STORE · DROP 01",
+  "t.titulo": "Maratoietarako arropa",
+  "t.desc": "Kamisetak, izerdiak eta txapelak HYPEren suarekin. Lehen edizioa, oso mugatua.",
+  "t.ver": "Ikusi denda",
+  "s.heroT": "Maratoietarako arropa",
+  "s.heroD": "Sofarako, autobuserako eta zinemako ilararako diseinatua. Laster aterako da: eman izena eta lehenengo abisatuko dizugu.",
+  "s.todo": "Dena", "s.camis": "Kamisetak", "s.sudas": "Izerdiak", "s.acc": "Osagarriak",
+  "s.pronto": "Laster", "s.avisame": "Abisatu ateratzean", "s.color": "Kolorea", "s.talla": "Neurria",
+  "s.email": "Zure posta", "s.ok": "Eginda! Ateratzen denean abisatuko dizugu.", "s.err": "Ezin izan da gorde. Saiatu berriro.",
+  "s.mal": "Begiratu helbidea.", "s.cerrar": "Itxi", "s.precio": "Aurreikusitako prezioa",
+  "s.cinta": "EDIZIO MUGATUA · DROP 01 · LASTER · MARATOIETARAKO EGINA",
+  "s.legal": "Izena emanez, zure posta gordetzea onartzen duzu dendaren berri emateko soilik. Nahi duzunean ezabatzeko eska dezakezu.",
+  "s.volver": "Itzuli HYPEra",
 };
 
 const en: typeof es = {
@@ -148,7 +182,35 @@ const en: typeof es = {
   "f.titulo": "Press play.",
   "pie.txt": "HYPE · shows and movies",
   "pie.datos": "Movie and show data: TMDB · Availability: JustWatch",
+  "nav.cat": "Genres", "nav.tienda": "Shop",
+  "c.titulo": "Every genre",
+  "c.desc": "Thriller, suspense, horror, comedy, anime… Pick one and see what everyone is watching right now.",
+  "c.series": "Series", "c.pelis": "Movies",
+  "t.kicker": "HYPE STORE · DROP 01",
+  "t.titulo": "Binge-watching gear",
+  "t.desc": "Tees, hoodies and caps with the HYPE fire. First edition, very limited.",
+  "t.ver": "See the shop",
+  "s.heroT": "Binge-watching gear",
+  "s.heroD": "Made for the couch, the bus and the cinema queue. Dropping very soon: sign up and be the first to know.",
+  "s.todo": "All", "s.camis": "Tees", "s.sudas": "Hoodies", "s.acc": "Accessories",
+  "s.pronto": "Coming soon", "s.avisame": "Notify me", "s.color": "Colour", "s.talla": "Size",
+  "s.email": "Your email", "s.ok": "Done! We'll let you know as soon as it drops.", "s.err": "Couldn't save that. Try again.",
+  "s.mal": "Check your email.", "s.cerrar": "Close", "s.precio": "Expected price",
+  "s.cinta": "LIMITED EDITION · DROP 01 · COMING SOON · MADE FOR BINGEING",
+  "s.legal": "By signing up you agree we keep your email only to tell you about the shop. Ask us to delete it anytime.",
+  "s.volver": "Back to HYPE",
 };
 
 export const TEXTS: Record<Lang, typeof es> = { es, eu, en };
 export type Key = keyof typeof es;
+
+export function initialLang(): Lang {
+  try {
+    const s = localStorage.getItem("hype:lang");
+    if (s === "es" || s === "eu" || s === "en") return s;
+  } catch { /* nada */ }
+  const nav = navigator.language?.toLowerCase() ?? "";
+  if (nav.startsWith("eu")) return "eu";
+  if (nav.startsWith("es") || nav.startsWith("ca") || nav.startsWith("gl")) return "es";
+  return nav ? "en" : "es";
+}

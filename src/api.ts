@@ -104,6 +104,8 @@ export async function details(type: MediaType, id: number): Promise<Detail> {
     genres: (d.genres ?? []).map((g: any) => g.name),
     runtime: d.runtime ?? (d.episode_run_time?.[0] || undefined),
     seasons: d.number_of_seasons,
+    episodes: d.number_of_episodes ?? (d.number_of_seasons ? d.number_of_seasons * 8 : undefined),
+    genreIds: (d.genres ?? []).map((g: any) => g.id),
     status: d.status,
     cast: (d.credits?.cast ?? []).slice(0, 6).map((c: any) => c.name),
     where: toWhere(d["watch/providers"]?.results),
@@ -136,7 +138,7 @@ export async function discover(opts: { type: MediaType; genres?: number[]; maxRu
     watch_region: REGION,
     with_watch_monetization_types: opts.providers?.length ? "flatrate|free|ads" : undefined,
     sort_by: "popularity.desc",
-    "vote_count.gte": 150,
+    "vote_count.gte": opts.type === "movie" ? 150 : 40,
     page: opts.page ?? 1,
   });
   return (d.results ?? []).map((r: any) => toMedia(r, opts.type)).filter(Boolean) as Media[];

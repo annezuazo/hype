@@ -91,6 +91,22 @@ Variables en Vercel (Settings → Environment Variables):
 
 Sin las variables de Supabase, la app sigue funcionando como antes (sin cuentas, todo en el móvil).
 
+## Social: vistos, opiniones, Wrapped, match y amigos
+
+- **SQL:** ejecuta `supabase/social.sql` en Supabase (después de `schema.sql`).
+- **La he visto:** botón en cada ficha. Con llamas (1-5), reacciones, comentario y aviso de spoilers.
+- **Opiniones:** pantalla con nota media, filtros (todas, sin spoilers, amigos) y me gusta.
+- **Wrapped:** en «Tú». Horas, títulos, género del año, top 5 y personalidad, calculado con lo que marcas como visto este año.
+- **Tu match:** gente con gustos parecidos (lo que os ha gustado a los dos y lo que tenéis a la vez en el radar).
+- **Amigos:** a quién sigues, lo último que han opinado y planes (lo que tenéis a la vez en el radar).
+- **Privacidad:** lo visto sin nota solo lo ves tú; las opiniones con llamas y tu nombre los ve la gente con cuenta.
+- **Borrar mi cuenta:** en «Tú». Usa `api/delete-account.js` y borra todo (cascada en la base de datos).
+
+## Categorías y tienda
+
+- **Categorías:** todas las de TMDB en `src/genres.ts` (ES/EUS/EN). En la app: "¿Qué vemos?" y Buscar. En la web: sección "Todas las categorías".
+- **Tienda (escaparate):** `/tienda`. Productos y precios en `src/landing/merch.tsx`. Los correos de "Avísame" se guardan en la tabla `merch_waitlist` (ejecuta `supabase/tienda.sql`). Para verlos: Supabase → Table Editor → merch_waitlist.
+
 ## Siguientes pasos
 
 1. **Cuentas** (Supabase, como en PILLA): el radar se guarda en la nube y se ve en todos tus dispositivos.
