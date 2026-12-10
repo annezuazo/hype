@@ -1,51 +1,64 @@
-import { useEffect, useState } from "react";
-import { discover, whereToWatch } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { IMG, discover, whereToWatch } from "../api";
 import { keyOf, useHype } from "../store";
 import type { Media, MediaType, Provider } from "../types";
 import { shuffle } from "../util";
-import { catByKey, catFor, catGenres } from "../genres";
+import { CATEGORIES, catByKey, catFor, catGenres } from "../genres";
 import { DemoNote, Header, I, Poster, ProviderBadge } from "../components/ui";
 import { radarStatus } from "./Home";
 
 // ─── ¿Qué vemos? ────────────────────────────────────────────────────────────
 
-const MOODS: { key: string; label: string; movie: number[]; tv: number[] }[] = [
-  { key: "reir", label: "Reírme", movie: [35], tv: [35] },
-  { key: "llorar", label: "Llorar a gusto", movie: [18], tv: [18] },
-  { key: "miedo", label: "Pasar miedo", movie: [27], tv: [9648] },
-  { key: "accion", label: "Acción", movie: [28, 12], tv: [10759] },
-  { key: "amor", label: "Enamorarme", movie: [10749], tv: [18] },
-  { key: "flipar", label: "Flipar", movie: [878, 14], tv: [10765] },
-  { key: "intriga", label: "Intriga", movie: [53, 80, 9648], tv: [80, 9648] },
-  { key: "familia", label: "Con peques", movie: [16, 10751], tv: [16, 10762] },
+const MOODS: { key: string; label: string; color: string; icon: string; movie: number[]; tv: number[] }[] = [
+  { key: "reir", label: "Reírme", color: "#f59e0b", icon: "M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01", movie: [35], tv: [35] },
+  { key: "engancharme", label: "Engancharme", color: "#ff5a1f", icon: "M13 2L4 14h7l-1 8 9-12h-7z", movie: [53, 80, 9648], tv: [80, 9648, 10759] },
+  { key: "miedo", label: "Pasar miedo", color: "#7c3aed", icon: "M12 3a7 7 0 0 0-7 7v10l2.5-2 2 2 2.5-2 2.5 2 2-2L19 20V10a7 7 0 0 0-7-7zM9 10h.01M15 10h.01", movie: [27], tv: [9648] },
+  { key: "llorar", label: "Llorar a gusto", color: "#2a7a9a", icon: "M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z", movie: [18, 10749], tv: [18] },
+  { key: "desconectar", label: "Desconectar", color: "#16a34a", icon: "M3 12h4l3-8 4 16 3-8h4", movie: [35, 10751, 99], tv: [35, 10764, 99] },
+  { key: "familia", label: "Con peques", color: "#db2777", icon: "M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z", movie: [16, 10751], tv: [16, 10762] },
 ];
-const TIMES = [{ k: 0, label: "Me da igual" }, { k: 95, label: "Hasta 1 h 35" }, { k: 120, label: "Hasta 2 h" }];
+type Kind = MediaType | "any";
+
+function Step({ n, title, hint }: { n: number; title: string; hint?: string }) {
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", gap: 10, margin: "24px 0 12px" }}>
+      <span aria-hidden style={{ width: 22, height: 22, borderRadius: "50%", background: "var(--raised)", color: "var(--fire-2)", display: "grid", placeItems: "center", font: "900 11px var(--display)", alignSelf: "center" }}>{n}</span>
+      <h2 className="h2" style={{ fontSize: 17 }}>{title}</h2>
+      {hint && <span className="muted" style={{ marginLeft: "auto", font: "700 12px var(--sans)" }}>{hint}</span>}
+    </div>
+  );
+}
 
 export function QueVemos() {
-  const { myPlatforms, open, inRadar, addToRadar } = useHype();
-  const [type, setType] = useState<MediaType>("tv");
+  const { myPlatforms, platformNames, open, inRadar, addToRadar } = useHype();
+  const [kind, setKind] = useState<Kind>("tv");
   const [mood, setMood] = useState<string | null>(null);
-  const [cat, setCat] = useState<string | null>(null);
-  const [time, setTime] = useState(0);
-  const [onlyMine, setOnlyMine] = useState(myPlatforms.length > 0);
+  const [cats, setCats] = useState<string[]>([]);
+  const [plats, setPlats] = useState<number[]>(myPlatforms);
   const [ideas, setIdeas] = useState<Media[] | null>(null);
   const [i, setI] = useState(0);
   const [loading, setLoading] = useState(false);
   const [where, setWhere] = useState<Provider[] | null>(null);
+  const [type, setType] = useState<MediaType>("tv");
+  const [drag, setDrag] = useState(0);
+  const startX = useRef<number | null>(null);
 
-  const ask = async () => {
+  const catList = kind === "any" ? CATEGORIES : catFor(kind);
+  const ask = async (over?: { mood?: string | null; cats?: string[]; plats?: number[] }) => {
+    const md = over && "mood" in over ? over.mood : mood, cs = over?.cats ?? cats, ps = over?.plats ?? plats;
     setLoading(true);
-    const m = MOODS.find(x => x.key === mood);
-    const c = catByKey(cat);
-    const base = { type, genres: c ? catGenres(c, type) : m ? m[type] : undefined, maxRuntime: type === "movie" && time ? time : undefined, providers: onlyMine ? myPlatforms : undefined };
+    const t: MediaType = kind === "any" ? (Math.random() < 0.5 ? "tv" : "movie") : kind;
+    setType(t);
+    const m = MOODS.find(x => x.key === md);
+    const fromCats = cs.flatMap(k => { const c = catByKey(k); return c ? catGenres(c, t) ?? [] : []; });
+    const genres = fromCats.length ? [...new Set(fromCats)] : m ? m[t] : undefined;
+    const base = { type: t, genres, providers: ps.length ? ps : undefined };
     try {
       let res = await discover({ ...base, page: 1 + Math.floor(Math.random() * 3) });
       if (res.length < 5) res = await discover({ ...base, page: 1 });
       setIdeas(shuffle(res));
       setI(0);
-    } catch {
-      setIdeas([]);
-    }
+    } catch { setIdeas([]); }
     setLoading(false);
   };
 
@@ -54,89 +67,145 @@ export function QueVemos() {
     setWhere(null);
     if (idea) whereToWatch(idea.type, idea.id).then(w => setWhere(w.stream)).catch(() => setWhere([]));
   }, [idea]);
-
   const ownWhere = where?.filter(p => myPlatforms.includes(p.id)) ?? [];
 
-  if (ideas && idea) {
+  // ─── Resultado en cartas ──────────────────────────────────────────────────
+  if (ideas) {
+    const next = () => { setDrag(0); setI(n => n + 1); };
+    const hype = () => { if (idea && !inRadar(idea)) addToRadar(idea, where ?? []); next(); };
+    const chips: { label: string; remove: () => void }[] = [
+      { label: type === "tv" ? "Serie" : "Peli", remove: () => {} },
+      ...(mood ? [{ label: MOODS.find(m => m.key === mood)!.label, remove: () => { setMood(null); ask({ mood: null }); } }] : []),
+      ...cats.map(k => ({ label: catByKey(k)?.es ?? k, remove: () => { const c = cats.filter(x => x !== k); setCats(c); ask({ cats: c }); } })),
+      ...(plats.length && plats.length < myPlatforms.length ? [{ label: plats.map(p => platformNames[p] ?? "").filter(Boolean).slice(0, 2).join(" · "), remove: () => { setPlats(myPlatforms); ask({ plats: myPlatforms }); } }] : []),
+    ];
+    const end = () => {
+      if (startX.current === null) return;
+      startX.current = null;
+      if (drag > 90) hype(); else if (drag < -90) next(); else { if (Math.abs(drag) < 6 && idea) open(idea); setDrag(0); }
+    };
     return (
       <div className="screen">
-        <Header title="¿Qué vemos?" back={false} right={<button className="tap chip" onClick={() => setIdeas(null)}>Filtros</button>} />
-        <div className="scroll pad" style={{ display: "flex", flexDirection: "column", alignItems: "center", paddingBottom: 14 }}>
-          <div key={keyOf(idea)} className="a-rise" style={{ width: "100%", display: "grid", justifyItems: "center" }}>
-            <div style={{ width: 190, boxShadow: "0 24px 60px rgba(255,90,31,.35)", borderRadius: 14 }}>
-              <Poster m={idea} width={190} onClick={() => open(idea)} showFlame={inRadar(idea)} />
-            </div>
-            <h2 className="h1" style={{ fontSize: 22, textAlign: "center", marginTop: 16 }}>{idea.title}</h2>
-            <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>
-              {idea.type === "movie" ? "Peli" : "Serie"}{idea.year ? ` · ${idea.year}` : ""}{idea.rating ? ` · ★ ${idea.rating.toFixed(1)}` : ""}
-            </div>
-            <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 10, minHeight: 30 }}>
-              {where === null ? <span className="muted" style={{ fontSize: 12 }}>Mirando dónde está…</span>
-                : (ownWhere.length ? ownWhere : where).slice(0, 4).map(p => <ProviderBadge key={p.id} p={p} size={28} />)}
-              {where && ownWhere.length > 0 && <span style={{ font: "800 12px var(--sans)", color: "var(--flash)", marginLeft: 4 }}>La tienes</span>}
-            </div>
-            {idea.overview && <p className="muted" style={{ fontSize: 14, lineHeight: 1.5, textAlign: "center", margin: "12px 0 0", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{idea.overview}</p>}
-          </div>
+        <Header title="Para ti, hoy" right={<button className="tap" onClick={() => setIdeas(null)} style={{ minHeight: 40, font: "800 13px var(--sans)", color: "var(--fire-2)" }}>Cambiar</button>} />
+        <div className="hrow chips-row" style={{ gap: 6, flexShrink: 0, paddingBottom: 12 }}>
+          {chips.map((c, k) => (
+            <span key={c.label + k} className="chip" style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0, padding: k === 0 ? "7px 12px" : "7px 8px 7px 12px", fontSize: 12.5 }}>
+              {c.label}{k > 0 && <button className="tap" onClick={c.remove} aria-label={`Quitar ${c.label}`} style={{ width: 18, height: 18, display: "grid", placeItems: "center", opacity: 0.6 }}><span style={{ width: 11, height: 11, display: "grid" }}>{I.close}</span></button>}
+            </span>
+          ))}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: 10, padding: "10px 20px 14px", flexShrink: 0 }}>
-          <button className="tap btn ghost" onClick={() => setI(n => n + 1)}><span style={{ width: 18, height: 18, display: "grid" }}>{I.shuffle}</span>Otra</button>
-          {inRadar(idea)
-            ? <button className="tap btn neon" onClick={() => open(idea)}>¡Esta! Ver ficha</button>
-            : <button className="tap btn primary" onClick={() => addToRadar(idea, where ?? [])}><span style={{ width: 18, height: 18, display: "grid" }}>{I.flame}</span>Me da HYPE</button>}
+        <div style={{ flex: 1, minHeight: 0, position: "relative", margin: "0 20px" }}>
+          {!idea ? (
+            <div style={{ height: "100%", display: "grid", placeItems: "center", textAlign: "center", padding: 20 }}>
+              <div>
+                <div className="h2" style={{ fontSize: 18 }}>{ideas.length ? "Se acabaron las ideas" : "No hemos encontrado nada"}</div>
+                <p className="muted" style={{ fontSize: 14, margin: "8px 0 16px" }}>Quita algún filtro de arriba o pide otra tanda.</p>
+                <button className="tap btn ghost" onClick={() => ask()}>Otra tanda</button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div aria-hidden style={{ position: "absolute", inset: "22px 22px 4px", borderRadius: 26, background: "#2a1c17", transform: "rotate(4deg)" }} />
+              <div aria-hidden style={{ position: "absolute", inset: "10px 12px 8px", borderRadius: 26, background: "#241713", transform: "rotate(-3deg)" }} />
+              <div key={keyOf(idea)} className="a-rise"
+                onPointerDown={e => { startX.current = e.clientX; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
+                onPointerMove={e => { if (startX.current !== null) setDrag(e.clientX - startX.current); }}
+                onPointerUp={end} onPointerCancel={() => { startX.current = null; setDrag(0); }}
+                style={{ position: "absolute", inset: "0 0 12px", borderRadius: 26, overflow: "hidden", background: "#1d1411", boxShadow: "0 24px 50px rgba(0,0,0,.5)", touchAction: "pan-y",
+                  transform: `translateX(${drag}px) rotate(${drag / 22}deg)`, transition: startX.current === null ? "transform .25s" : "none" }}>
+                {(idea.backdrop || idea.poster) && <img src={IMG(idea.poster ?? idea.backdrop, "w780") ?? undefined} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
+                <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(18,12,10,.1) 30%, rgba(18,12,10,.92) 78%)" }} />
+                {drag > 30 && <span style={{ position: "absolute", top: 24, left: 20, padding: "6px 12px", borderRadius: 10, border: "3px solid var(--fire)", color: "var(--fire)", font: "900 18px var(--display)", transform: "rotate(-12deg)", opacity: Math.min(1, drag / 90) }}>HYPE</span>}
+                {drag < -30 && <span style={{ position: "absolute", top: 24, right: 20, padding: "6px 12px", borderRadius: 10, border: "3px solid #fff3ec", color: "#fff3ec", font: "900 18px var(--display)", transform: "rotate(12deg)", opacity: Math.min(1, -drag / 90) }}>OTRA</span>}
+                <div style={{ position: "absolute", top: 14, left: 14, right: 14, display: "flex", justifyContent: "space-between", gap: 8 }}>
+                  {where === null ? <span /> : ownWhere.length
+                    ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px 4px 4px", borderRadius: 999, background: "var(--flash)", color: "var(--on-flash)", font: "800 11.5px var(--sans)" }}><ProviderBadge p={ownWhere[0]} size={22} />En tu {ownWhere[0].name}</span>
+                    : where.length ? <span style={{ padding: "6px 10px", borderRadius: 999, background: "rgba(18,12,10,.65)", font: "800 11.5px var(--sans)" }}>En {where[0].name}</span> : <span />}
+                  {idea.rating ? <span style={{ padding: "6px 10px", borderRadius: 999, background: "rgba(18,12,10,.65)", font: "800 11.5px var(--sans)" }}>★ {idea.rating.toFixed(1)}</span> : null}
+                </div>
+                <div style={{ position: "absolute", left: 20, right: 20, bottom: 20 }}>
+                  {inRadar(idea) && <span className="label" style={{ color: "var(--fire-2)" }}>Ya está en tu radar</span>}
+                  <div style={{ font: "900 28px/1.05 var(--display)", letterSpacing: "-.05em", marginTop: 4 }}>{idea.title}</div>
+                  <div style={{ fontSize: 13, color: "rgba(255,243,236,.8)", marginTop: 6 }}>{idea.type === "movie" ? "Peli" : "Serie"}{idea.year ? ` · ${idea.year}` : ""}</div>
+                  {idea.overview && <p style={{ margin: "10px 0 0", fontSize: 13.5, lineHeight: 1.45, color: "rgba(255,243,236,.85)", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{idea.overview}</p>}
+                </div>
+              </div>
+            </>
+          )}
         </div>
+        {idea && (
+          <>
+            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 18, padding: "10px 0 4px", flexShrink: 0 }}>
+              <button className="tap" onClick={next} aria-label="Otra" style={{ width: 60, height: 60, borderRadius: "50%", border: "1px solid var(--line)", background: "var(--card)", display: "grid", placeItems: "center" }}><span style={{ width: 22, height: 22, display: "grid" }}>{I.close}</span></button>
+              <button className="tap" onClick={() => open(idea)} aria-label="Ver la ficha" style={{ width: 48, height: 48, borderRadius: "50%", border: "1px solid var(--line)", background: "var(--card)", font: "900 18px var(--sans)" }}>i</button>
+              <button className="tap" onClick={hype} aria-label="Me da HYPE" style={{ width: 68, height: 68, borderRadius: "50%", background: "var(--flame)", display: "grid", placeItems: "center", color: "#fff", boxShadow: "0 10px 26px rgba(255,90,31,.4)" }}><span style={{ width: 28, height: 28, display: "grid" }}>{I.flame}</span></button>
+            </div>
+            <div className="muted" style={{ textAlign: "center", font: "700 12px var(--sans)", paddingBottom: 12, flexShrink: 0 }}>Desliza: ← otra · → me da HYPE</div>
+          </>
+        )}
       </div>
     );
   }
 
+  // ─── Filtros: una sola pantalla ───────────────────────────────────────────
   return (
     <div className="screen">
-      <Header title="¿Qué vemos?" />
+      <Header title="¿Qué vemos hoy?" />
       <DemoNote />
       <div className="scroll pad" style={{ paddingBottom: 14 }}>
-        {ideas && !idea && (
-          <div style={{ padding: 14, borderRadius: 16, background: "var(--card)", border: "1px solid var(--line)", marginBottom: 18, fontSize: 14 }}>
-            {ideas.length ? "Se acabaron las ideas con estos filtros." : "No hemos encontrado nada con estos filtros."} Prueba a cambiar alguno.
-          </div>
-        )}
-        <div className="label" style={{ marginBottom: 10 }}>Quiero ver</div>
-        <div style={{ display: "flex", gap: 8 }}>
-          {(["tv", "movie"] as MediaType[]).map(t => <button key={t} className={`tap chip${type === t ? " on" : ""}`} aria-pressed={type === t} onClick={() => { setType(t); const c = catByKey(cat); if (c && !catGenres(c, t)) setCat(null); }}>{t === "tv" ? "Una serie" : "Una peli"}</button>)}
-        </div>
-
-        <div className="label" style={{ margin: "22px 0 10px" }}>Me apetece</div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          {MOODS.map(m => <button key={m.key} className={`tap chip${mood === m.key ? " on" : ""}`} aria-pressed={mood === m.key} onClick={() => { setMood(mood === m.key ? null : m.key); setCat(null); }}>{m.label}</button>)}
-        </div>
-
-        <div className="label" style={{ margin: "22px 0 10px" }}>O elige categoría</div>
-        <div className="hrow chips-row" style={{ gap: 8, margin: "0 -20px" }}>
-          {catFor(type).map(c => (
-            <button key={c.key} className={`tap chip${cat === c.key ? " on" : ""}`} aria-pressed={cat === c.key} onClick={() => { setCat(cat === c.key ? null : c.key); setMood(null); }} style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{c.es}</button>
+        <div role="group" aria-label="Qué quieres ver" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", padding: 4, borderRadius: 999, background: "var(--card)", border: "1px solid var(--line)" }}>
+          {([["tv", "Una serie"], ["movie", "Una peli"], ["any", "Sorpréndeme"]] as [Kind, string][]).map(([k, l]) => (
+            <button key={k} className="tap" aria-pressed={kind === k} onClick={() => { setKind(k); if (k !== "any") setCats(cs => cs.filter(c => { const x = catByKey(c); return x && catGenres(x, k); })); }}
+              style={{ minHeight: 42, borderRadius: 999, background: kind === k ? "var(--ink)" : "transparent", color: kind === k ? "var(--bg)" : "var(--ink)", font: "800 13.5px var(--sans)", textAlign: "center", transition: "background .2s" }}>{l}</button>
           ))}
         </div>
 
-        {type === "movie" && (
-          <>
-            <div className="label" style={{ margin: "22px 0 10px" }}>Tengo tiempo para</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {TIMES.map(x => <button key={x.k} className={`tap chip${time === x.k ? " on" : ""}`} aria-pressed={time === x.k} onClick={() => setTime(x.k)}>{x.label}</button>)}
-            </div>
-          </>
-        )}
+        <Step n={1} title="¿De qué humor estás?" />
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          {MOODS.map(m => {
+            const on = mood === m.key;
+            return (
+              <button key={m.key} className="tap" aria-pressed={on} onClick={() => setMood(on ? null : m.key)}
+                style={{ height: 88, borderRadius: 20, padding: 14, display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "flex-start", textAlign: "left", color: "var(--ink)",
+                  border: on ? "2px solid var(--ink)" : "1px solid var(--line)", background: `linear-gradient(150deg, ${m.color}${on ? "" : "55"}, #1d1411 85%)`, transition: "background .2s" }}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={m.icon} /></svg>
+                <span style={{ font: "800 14.5px var(--sans)" }}>{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <Step n={2} title="¿Qué te apetece?" hint="Puedes elegir varias" />
+        <div className="hrow chips-row" style={{ gap: 8, margin: "0 -20px" }}>
+          {catList.map(c => {
+            const on = cats.includes(c.key);
+            return <button key={c.key} className={`tap chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => setCats(on ? cats.filter(x => x !== c.key) : [...cats, c.key])} style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{c.es}</button>;
+          })}
+        </div>
 
         {myPlatforms.length > 0 && (
-          <button className="tap" role="switch" aria-checked={onlyMine} onClick={() => setOnlyMine(v => !v)}
-            style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", marginTop: 26, padding: "14px 0", borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
-            <span style={{ font: "700 14px var(--sans)" }}>Solo en mis plataformas</span>
-            <span style={{ width: 44, height: 26, borderRadius: 13, background: onlyMine ? "var(--fire)" : "var(--line)", position: "relative", transition: "background .2s" }}>
-              <span style={{ position: "absolute", top: 3, left: onlyMine ? 21 : 3, width: 20, height: 20, borderRadius: "50%", background: "#fff", transition: "left .2s" }} />
-            </span>
-          </button>
+          <>
+            <Step n={3} title="¿Dónde?" hint="Toca para quitar" />
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+              {myPlatforms.map(id => {
+                const on = plats.includes(id);
+                const name = platformNames[id] ?? "";
+                return (
+                  <button key={id} className="tap" aria-pressed={on} aria-label={name} onClick={() => setPlats(on ? plats.filter(x => x !== id) : [...plats, id])}
+                    style={{ display: "grid", justifyItems: "center", gap: 6, width: 64, color: on ? "var(--ink)" : "var(--low)" }}>
+                    <span style={{ position: "relative", borderRadius: 14, opacity: on ? 1 : 0.3, outline: on ? "2px solid var(--flash)" : "none", outlineOffset: 2 }}><ProviderBadge p={{ id, name }} size={50} /></span>
+                    <span style={{ font: "700 11px var(--sans)", maxWidth: 64, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name.replace(/ Video$|\+$/, "")}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {!plats.length && <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>Sin plataformas marcadas buscamos en todas.</p>}
+          </>
         )}
       </div>
       <div style={{ padding: "10px 20px 14px", flexShrink: 0 }}>
-        <button className="tap btn primary" onClick={ask} disabled={loading}>
-          <span style={{ width: 18, height: 18, display: "grid" }}>{I.dice}</span>{loading ? "Buscando…" : "DAME IDEAS"}
+        <button className="tap btn primary" onClick={() => ask()} disabled={loading} style={{ minHeight: 56, fontSize: 16 }}>
+          <span style={{ width: 18, height: 18, display: "grid" }}>{I.dice}</span>{loading ? "Buscando…" : "Dame ideas"}
         </button>
       </div>
     </div>
