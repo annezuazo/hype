@@ -167,3 +167,7 @@ input, button { font: inherit; color: inherit; }
 @keyframes hero-video { from { opacity: 0; } }
 .sheet-in { animation: sheet-in .35s cubic-bezier(.2, .9, .3, 1) both; }
 @keyframes sheet-in { from { transform: translateY(100%); } }
+/* ¿Qué vemos?: la siguiente carta sube desde el montón */
+.card-in { animation: card-in-stack .38s cubic-bezier(.2, .9, .3, 1.15) backwards; }
+@keyframes card-in-stack { from { transform: scale(.9) translateY(14px) rotate(-3deg); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .card-in { animation: none; } }

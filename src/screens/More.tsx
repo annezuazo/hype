@@ -41,6 +41,7 @@ export function QueVemos() {
   const [where, setWhere] = useState<Provider[] | null>(null);
   const [type, setType] = useState<MediaType>("tv");
   const [drag, setDrag] = useState(0);
+  const [fly, setFly] = useState<0 | 1 | -1>(0);
   const startX = useRef<number | null>(null);
 
   const catList = kind === "any" ? CATEGORIES : catFor(kind);
@@ -71,8 +72,15 @@ export function QueVemos() {
 
   // ─── Resultado en cartas ──────────────────────────────────────────────────
   if (ideas) {
-    const next = () => { setDrag(0); setI(n => n + 1); };
-    const hype = () => { if (idea && !inRadar(idea)) addToRadar(idea, where ?? []); next(); };
+    // La carta sale volando hacia un lado y entra la siguiente
+    const throwCard = (dir: 1 | -1) => {
+      if (fly || !idea) return;
+      if (dir === 1 && !inRadar(idea)) addToRadar(idea, where ?? []);
+      setFly(dir);
+      setTimeout(() => { setFly(0); setDrag(0); setI(n => n + 1); }, 320);
+    };
+    const next = () => throwCard(-1);
+    const hype = () => throwCard(1);
     const chips: { label: string; remove: () => void }[] = [
       { label: type === "tv" ? "Serie" : "Peli", remove: () => {} },
       ...(mood ? [{ label: MOODS.find(m => m.key === mood)!.label, remove: () => { setMood(null); ask({ mood: null }); } }] : []),
@@ -107,16 +115,17 @@ export function QueVemos() {
             <>
               <div aria-hidden style={{ position: "absolute", inset: "22px 22px 4px", borderRadius: 26, background: "#2a1c17", transform: "rotate(4deg)" }} />
               <div aria-hidden style={{ position: "absolute", inset: "10px 12px 8px", borderRadius: 26, background: "#241713", transform: "rotate(-3deg)" }} />
-              <div key={keyOf(idea)} className="a-rise"
+              <div key={keyOf(idea)} className="card-in"
                 onPointerDown={e => { startX.current = e.clientX; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
                 onPointerMove={e => { if (startX.current !== null) setDrag(e.clientX - startX.current); }}
                 onPointerUp={end} onPointerCancel={() => { startX.current = null; setDrag(0); }}
                 style={{ position: "absolute", inset: "0 0 12px", borderRadius: 26, overflow: "hidden", background: "#1d1411", boxShadow: "0 24px 50px rgba(0,0,0,.5)", touchAction: "pan-y",
-                  transform: `translateX(${drag}px) rotate(${drag / 22}deg)`, transition: startX.current === null ? "transform .25s" : "none" }}>
+                  transform: fly ? `translateX(${fly * 520}px) rotate(${fly * 28}deg)` : `translateX(${drag}px) rotate(${drag / 22}deg)`,
+                  opacity: fly ? 0 : 1, transition: fly ? "transform .32s cubic-bezier(.4,0,1,1), opacity .32s" : startX.current === null ? "transform .25s" : "none" }}>
                 {(idea.backdrop || idea.poster) && <img src={IMG(idea.poster ?? idea.backdrop, "w780") ?? undefined} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
                 <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(18,12,10,.1) 30%, rgba(18,12,10,.92) 78%)" }} />
-                {drag > 30 && <span style={{ position: "absolute", top: 24, left: 20, padding: "6px 12px", borderRadius: 10, border: "3px solid var(--fire)", color: "var(--fire)", font: "900 18px var(--display)", transform: "rotate(-12deg)", opacity: Math.min(1, drag / 90) }}>HYPE</span>}
-                {drag < -30 && <span style={{ position: "absolute", top: 24, right: 20, padding: "6px 12px", borderRadius: 10, border: "3px solid #fff3ec", color: "#fff3ec", font: "900 18px var(--display)", transform: "rotate(12deg)", opacity: Math.min(1, -drag / 90) }}>OTRA</span>}
+                {(drag > 30 || fly === 1) && <span style={{ position: "absolute", top: 24, left: 20, padding: "6px 12px", borderRadius: 10, border: "3px solid var(--fire)", color: "var(--fire)", font: "900 18px var(--display)", transform: "rotate(-12deg)", opacity: fly === 1 ? 1 : Math.min(1, drag / 90) }}>HYPE</span>}
+                {(drag < -30 || fly === -1) && <span style={{ position: "absolute", top: 24, right: 20, padding: "6px 12px", borderRadius: 10, border: "3px solid #fff3ec", color: "#fff3ec", font: "900 18px var(--display)", transform: "rotate(12deg)", opacity: fly === -1 ? 1 : Math.min(1, -drag / 90) }}>OTRA</span>}
                 <div style={{ position: "absolute", top: 14, left: 14, right: 14, display: "flex", justifyContent: "space-between", gap: 8 }}>
                   {where === null ? <span /> : ownWhere.length
                     ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px 4px 4px", borderRadius: 999, background: "var(--flash)", color: "var(--on-flash)", font: "800 11.5px var(--sans)" }}><ProviderBadge p={ownWhere[0]} size={22} />En tu {ownWhere[0].name}</span>
@@ -135,12 +144,13 @@ export function QueVemos() {
         </div>
         {idea && (
           <>
-            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 18, padding: "10px 0 4px", flexShrink: 0 }}>
+            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 18, padding: "12px 0 16px", flexShrink: 0 }}>
               <button className="tap" onClick={next} aria-label="Otra" style={{ width: 60, height: 60, borderRadius: "50%", border: "1px solid var(--line)", background: "var(--card)", display: "grid", placeItems: "center" }}><span style={{ width: 22, height: 22, display: "grid" }}>{I.close}</span></button>
-              <button className="tap" onClick={() => open(idea)} aria-label="Ver la ficha" style={{ width: 48, height: 48, borderRadius: "50%", border: "1px solid var(--line)", background: "var(--card)", font: "900 18px var(--sans)" }}>i</button>
+              <button className="tap" onClick={() => open(idea)} aria-label="Ver la ficha" style={{ width: 48, height: 48, borderRadius: "50%", border: "1px solid var(--line)", background: "var(--card)", display: "grid", placeItems: "center" }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M12 11v6" /><circle cx="12" cy="7" r="1.3" fill="currentColor" stroke="none" /></svg>
+              </button>
               <button className="tap" onClick={hype} aria-label="Me da HYPE" style={{ width: 68, height: 68, borderRadius: "50%", background: "var(--flame)", display: "grid", placeItems: "center", color: "#fff", boxShadow: "0 10px 26px rgba(255,90,31,.4)" }}><span style={{ width: 28, height: 28, display: "grid" }}>{I.flame}</span></button>
             </div>
-            <div className="muted" style={{ textAlign: "center", font: "700 12px var(--sans)", paddingBottom: 12, flexShrink: 0 }}>Desliza: ← otra · → me da HYPE</div>
           </>
         )}
       </div>
