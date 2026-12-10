@@ -3,6 +3,7 @@ import { providerLink, upcoming } from "../api";
 import { useHype } from "../store";
 import type { InboxItem } from "../types";
 import { Header, I, Poster, ProviderBadge } from "../components/ui";
+import { Avatar } from "./Social";
 import { addDays, dayLabel, myAgenda, today, type AgendaItem } from "../lib/agenda";
 
 const TAGS: Record<AgendaItem["kind"], string> = { capitulo: "Nuevo capítulo", temporada: "Nueva temporada", serie: "Serie nueva", peli: "Peli" };
@@ -93,12 +94,35 @@ const ago = (t: number) => {
 };
 
 export function Avisos() {
-  const { inbox, markInboxRead, open, go } = useHype();
+  const { inbox, markInboxRead, open, go, refreshPlans, answerPlan, setListId, notify } = useHype();
   const [seen] = useState(() => new Set(inbox.filter(x => x.read).map(x => x.id)));
+  const [busy, setBusy] = useState<number | null>(null);
+  useEffect(() => { refreshPlans(); }, [refreshPlans]);
   useEffect(() => () => markInboxRead(), [markInboxRead]);
+  const toList = (id?: string | null) => { if (id) { setListId(id); go("lista"); } };
+  const reply = async (n: InboxItem, yes: boolean) => {
+    if (!n.planId || busy) return;
+    setBusy(n.planId);
+    const r = await answerPlan(n.planId, yes);
+    setBusy(null);
+    if (!r) { notify({ title: "No se ha podido contestar", text: "Revisa la conexión." }); return; }
+    notify(yes ? { title: "¡Te apuntas!", text: `Le avisamos a ${n.who?.name ?? "tu amigo"}. Ya está en vuestra lista.`, onTap: () => toList(r.listId) } : { title: "Le diremos que otro día" });
+  };
   const unread = inbox.some(x => !x.read);
 
   const action = (n: InboxItem) => {
+    if (n.kind === "plan") {
+      if (!n.answer) return (
+        <span style={{ display: "flex", gap: 8, marginTop: 9 }}>
+          <button className="tap" disabled={busy === n.planId} onClick={() => reply(n, true)} style={{ ...btn(true), marginTop: 0 }}>¡Me apunto!</button>
+          <button className="tap" disabled={busy === n.planId} onClick={() => reply(n, false)} style={{ ...btn(false), marginTop: 0 }}>Otro día</button>
+        </span>
+      );
+      return n.answer === "si"
+        ? <button className="tap" onClick={() => toList(n.listId)} style={btn(false)}>Te apuntaste · Ver la lista</button>
+        : <span className="muted" style={{ display: "block", marginTop: 8, font: "700 12px var(--sans)" }}>Dijiste «otro día»</span>;
+    }
+    if (n.kind === "respuesta") return n.listId ? <button className="tap" onClick={() => toList(n.listId)} style={btn(false)}>Ver la lista</button> : null;
     if (n.kind === "llega" && n.provider && n.media) {
       const href = providerLink(n.provider, n.media.title);
       if (href) return <a href={href} target="_blank" rel="noopener noreferrer" style={btn(true)}>Ver en {n.provider.name} ↗</a>;
@@ -124,7 +148,7 @@ export function Avisos() {
           return (
             <div key={n.id} style={{ display: "flex", gap: 12, padding: "14px 0", borderTop: "1px solid var(--line)" }}>
               <span style={{ width: 46, flexShrink: 0, position: "relative" }}>
-                {n.media ? <Poster m={n.media} width={46} /> : (
+                {n.who ? <Avatar name={n.who.name} hue={n.who.hue} src={n.who.avatar} size={46} /> : n.media ? <Poster m={n.media} width={46} /> : (
                   <span style={{ width: 46, height: 46, borderRadius: "50%", display: "grid", placeItems: "center", background: "var(--raised)", color: "var(--fire-2)" }}><span style={{ width: 22, height: 22, display: "grid" }}>{n.kind === "seguidor" ? I.user : I.bell}</span></span>
                 )}
                 {n.provider && <span style={{ position: "absolute", right: -6, bottom: -6 }}><ProviderBadge p={n.provider} size={22} /></span>}

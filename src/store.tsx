@@ -60,9 +60,16 @@ function useHypeState(showcase: boolean) {
   const addInbox = useCallback((items: InboxItem[]) => {
     if (!items.length) return;
     setInbox(p => {
+      const byId = new Map(items.map(x => [x.id, x]));
+      let changed = false;
+      const kept = p.map(x => {
+        const n = byId.get(x.id);
+        if (n && n.answer && n.answer !== x.answer) { changed = true; return { ...x, answer: n.answer, listId: n.listId ?? x.listId }; }
+        return x;
+      });
       const have = new Set(p.map(x => x.id));
       const fresh = items.filter(x => !have.has(x.id));
-      return fresh.length ? [...fresh, ...p].sort((a, b) => b.at - a.at).slice(0, 80) : p;
+      return fresh.length || changed ? [...fresh, ...kept].sort((a, b) => b.at - a.at).slice(0, 80) : p;
     });
   }, [setInbox]);
   const markInboxRead = useCallback(() => setInbox(p => p.map(x => (x.read ? x : { ...x, read: true }))), [setInbox]);
@@ -73,6 +80,7 @@ function useHypeState(showcase: boolean) {
   /** Lista abierta y enlace de invitación pendiente (?lista=…) */
   const [listId, setListId] = useState<string | null>(null);
   const pendingList = useRef<string | null>((() => { try { return new URL(location.href).searchParams.get("lista"); } catch { return null; } })());
+  const pendingFriend = useRef<string | null>((() => { try { return new URL(location.href).searchParams.get("amigo"); } catch { return null; } })());
   const [knownFollowers, setKnownFollowers] = usePersistent<string[] | null>("followers", null, ns);
   /** Por dónde vas en cada serie: temporada y último capítulo visto */
   const [progress, setProgressState] = usePersistent<Record<number, { s: number; e: number }>>("progress", {}, ns);
@@ -84,7 +92,7 @@ function useHypeState(showcase: boolean) {
   const [authReady, setAuthReady] = useState(!cloud);
   const [synced, setSynced] = useState(false);
   const bootWithSession = useRef(false);
-  const pendingRadar = useRef(false);
+  const pendingRadar = useRef<false | true | "radar" | "avisos">(false);
 
   // Navegación
   const [screen, setScreen] = useState<Screen>(showcase || (!cloud && onboarded) ? "inicio" : "bienvenida");
@@ -189,9 +197,79 @@ function useHypeState(showcase: boolean) {
     }
   }, [radar, myPlatforms, setRadar, notify, tab, cloud, userId, addInbox]);
 
+  // ─── «¿La vemos juntos?» ─────────────────────────────────────────────────
+  const planPush = useCallback(async (plan: number) => {
+    if (!cloud) return;
+    const token = (await cloud.auth.getSession()).data.session?.access_token;
+    fetch("/api/plan-push", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ plan }) }).catch(() => {});
+  }, [cloud]);
+
+  const refreshPlans = useCallback(async () => {
+    if (!cloud || !userId) return;
+    const since = new Date(Date.now() - 45 * 864e5).toISOString();
+    const { data, error } = await cloud.from("plans").select("*").or(`to_user.eq.${userId},from_user.eq.${userId}`).gte("created_at", since).order("created_at", { ascending: false }).limit(60);
+    if (error || !data?.length) return;
+    const ids = [...new Set(data.map((x: any) => (x.from_user === userId ? x.to_user : x.from_user)))];
+    const { data: ps } = await cloud.from("public_profiles").select("*").in("id", ids);
+    const P = new Map((ps ?? []).map((p: any) => [p.id, p]));
+    const items: InboxItem[] = [];
+    for (const x of data as any[]) {
+      const media = { id: x.tmdb_id, type: x.media_type as MediaType, title: x.title, poster: x.poster };
+      if (x.to_user === userId) {
+        const p = P.get(x.from_user);
+        const who = { id: x.from_user, name: p?.name ?? "Alguien", hue: p?.hue ?? 20, avatar: p?.avatar ?? null };
+        items.push({ id: `plan-${x.id}`, kind: "plan", at: Date.parse(x.created_at), title: `${who.name} quiere ver «${x.title}» contigo`, text: "¿Te apuntas?", media, poster: x.poster, planId: x.id, who, answer: x.status === "pendiente" ? undefined : x.status, listId: x.list_id });
+      } else if (x.status !== "pendiente") {
+        const p = P.get(x.to_user);
+        const who = { id: x.to_user, name: p?.name ?? "Alguien", hue: p?.hue ?? 20, avatar: p?.avatar ?? null };
+        items.push(x.status === "si"
+          ? { id: `resp-${x.id}`, kind: "respuesta", at: Date.parse(x.answered_at ?? x.created_at), title: `¡${who.name} se apunta!`, text: `«${x.title}» ya está en vuestra lista.`, media, poster: x.poster, who, listId: x.list_id }
+          : { id: `resp-${x.id}`, kind: "respuesta", at: Date.parse(x.answered_at ?? x.created_at), title: `${who.name} no puede esta vez`, text: `«${x.title}». Proponedlo otro día.`, media, poster: x.poster, who });
+      }
+    }
+    addInbox(items);
+  }, [cloud, userId, addInbox]);
+
+  const proposePlan = useCallback(async (m: { id: number; type: MediaType; title: string; poster?: string | null }, to: string[]) => {
+    if (!cloud || !userId || !to.length) return false;
+    const { data, error } = await cloud.from("plans").insert(to.map(t => ({ to_user: t, tmdb_id: m.id, media_type: m.type, title: m.title, poster: m.poster ?? null }))).select("id");
+    if (error) return false;
+    for (const r of data ?? []) planPush((r as any).id);
+    return true;
+  }, [cloud, userId, planPush]);
+
+  const answerPlan = useCallback(async (planId: number, yes: boolean) => {
+    if (!cloud) return false;
+    const { data: lid, error } = await cloud.rpc("answer_plan", { p: planId, yes });
+    if (error) return false;
+    setInbox(p => p.map(x => (x.planId === planId ? { ...x, answer: yes ? "si" : "no", listId: (lid as string | null) ?? x.listId, read: true } : x)));
+    if (yes) planPush(planId);
+    return { listId: (lid as string | null) ?? null };
+  }, [cloud, planPush, setInbox]);
+
+  useEffect(() => {
+    if (!userId) return;
+    refreshPlans();
+    const onVis = () => { if (document.visibilityState === "visible") refreshPlans(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [userId, refreshPlans]);
+
   /** Entrar en la lista del enlace de invitación (?lista=…) */
   const joinPending = useRef<() => void>(() => {});
   joinPending.current = async () => {
+    const friend = pendingFriend.current;
+    if (cloud && userId && friend && /^[0-9a-f-]{36}$/i.test(friend)) {
+      pendingFriend.current = null;
+      try { history.replaceState(null, "", location.pathname); } catch { /* nada */ }
+      if (friend !== userId) {
+        const { data: who, error: fe } = await cloud.rpc("accept_invite", { inviter: friend });
+        if (!fe && who) {
+          setFollowing(f => (f.includes(friend) ? f : [...f, friend]));
+          notify({ title: `Ahora tú y ${who} os seguís`, text: "Ya podéis ver lo que veis y proponeros planes.", onTap: () => go("amigos"), ms: 6000 });
+        }
+      }
+    }
     const id = pendingList.current;
     if (!cloud || !userId || !id || !/^[0-9a-f-]{36}$/i.test(id)) return;
     pendingList.current = null;
@@ -220,9 +298,15 @@ function useHypeState(showcase: boolean) {
   // Tocar un aviso → abre el radar
   useEffect(() => {
     if (showcase) return;
-    const wantsRadar = (u: string) => new URL(u, location.origin).searchParams.get("ir") === "radar";
-    if (wantsRadar(location.href)) { history.replaceState(null, "", "/"); pendingRadar.current = true; }
-    const onMsg = (e: MessageEvent) => { if (e.data?.type === "hype-open" && wantsRadar(e.data.url)) tab("radar"); };
+    const target = (u: string) => new URL(u, location.origin).searchParams.get("ir");
+    const t0 = target(location.href);
+    if (t0 === "radar" || t0 === "avisos") { history.replaceState(null, "", "/"); pendingRadar.current = t0; }
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type !== "hype-open") return;
+      const t = target(e.data.url);
+      if (t === "radar") tab("radar");
+      if (t === "avisos") { setStack(["inicio"]); setScreen("avisos"); }
+    };
     navigator.serviceWorker?.addEventListener("message", onMsg);
     return () => navigator.serviceWorker?.removeEventListener("message", onMsg);
   }, [showcase, tab]);
@@ -288,7 +372,11 @@ function useHypeState(showcase: boolean) {
         setStack([]);
         setScreen(isNew ? "plataformas" : "inicio");
       }
-      if (!isNew && pendingRadar.current) { pendingRadar.current = false; setStack([]); setScreen("radar"); }
+      if (!isNew && pendingRadar.current) {
+        const t = pendingRadar.current;
+        pendingRadar.current = false;
+        if (t === "avisos") { setStack(["inicio"]); setScreen("avisos"); } else { setStack([]); setScreen("radar"); }
+      }
       if (!isNew) joinPending.current();
       bootWithSession.current = false;
     })();
@@ -444,7 +532,7 @@ function useHypeState(showcase: boolean) {
     screen, go, tab, back, open, current,
     onboarded, finishOnboarding, resetAll, saveProfile,
     watched, markWatched, unmarkWatched, saveOpinion, removeOpinion, publicName, setPublicName, avatar, progress, setProgress,
-    inbox, addInbox, markInboxRead, listId, setListId, prices, setPrices, onlyMine, setOnlyMine, following, follow, unfollow, deleteAccount,
+    inbox, addInbox, markInboxRead, listId, setListId, refreshPlans, proposePlan, answerPlan, prices, setPrices, onlyMine, setOnlyMine, following, follow, unfollow, deleteAccount,
     isCloud: !!cloud, user, authReady, synced, signUp, signIn, resetPassword, accessToken, cloud,
     myPlatforms, setMyPlatforms, platformNames, setPlatformNames,
     radar, inRadar, addToRadar, removeFromRadar, checkRadar, avail,

@@ -3,7 +3,8 @@ import { whereToWatch } from "../api";
 import { useHype } from "../store";
 import type { Media, Provider } from "../types";
 import { Header, I, Poster, ProviderBadge } from "../components/ui";
-import { Avatar } from "./Social";
+import { Avatar, Circle } from "./Social";
+import { PeoplePicker } from "../components/People";
 
 type ListRow = { id: string; owner: string; name: string; created_at: string; list_members: { user_id: string }[]; list_items: { poster: string | null; watched: boolean; tmdb_id: number; media_type: string }[] };
 type Item = { id: number; list_id: string; tmdb_id: number; media_type: "movie" | "tv"; title: string; year: string | null; poster: string | null; added_by: string | null; added_at: string; watched: boolean };
@@ -140,6 +141,7 @@ export function Lista() {
   const [where, setWhere] = useState<Record<string, Provider | null>>({});
   const [pick, setPick] = useState<number | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     if (!cloud || !listId) return;
@@ -209,8 +211,11 @@ export function Lista() {
           <button className="tap" onClick={random} disabled={!pend.length} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 46, borderRadius: 14, background: "var(--flame-deep)", color: "#fff", font: "800 13.5px var(--sans)", opacity: pend.length ? 1 : 0.5 }}>
             <span style={{ width: 18, height: 18, display: "grid" }}>{I.dice}</span>Elegir una al azar
           </button>
-          <button className="tap" onClick={() => share(list.id, list.name, notify)} style={{ display: "flex", alignItems: "center", gap: 7, minHeight: 46, padding: "0 16px", borderRadius: 14, border: "1px solid var(--line)", color: "var(--ink)", font: "800 13.5px var(--sans)" }}>
+          <button className="tap" onClick={() => share(list.id, list.name, notify)} style={{ display: "flex", alignItems: "center", gap: 7, minHeight: 46, padding: "0 14px", borderRadius: 14, border: "1px solid var(--line)", color: "var(--ink)", font: "800 13.5px var(--sans)" }}>
             <span style={{ width: 16, height: 16, display: "grid" }}>{I.share}</span>Invitar
+          </button>
+          <button className="tap" onClick={() => setAdding(true)} aria-label="Buscar gente para añadir a la lista" style={{ width: 46, height: 46, flexShrink: 0, borderRadius: 14, border: "1px solid var(--line)", color: "var(--ink)", display: "grid", placeItems: "center" }}>
+            <span style={{ width: 18, height: 18, display: "grid" }}>{I.search}</span>
           </button>
         </div>
 
@@ -246,6 +251,15 @@ export function Lista() {
         })}
 
         <button className="tap" onClick={() => go("buscar")} style={{ display: "block", width: "100%", textAlign: "center", minHeight: 48, marginTop: 14, borderRadius: 16, border: "1px dashed rgba(255,243,236,.25)", color: "var(--ink)", font: "800 14px var(--sans)" }}>+ Añadir a la lista</button>
+        {adding && (
+          <PeoplePicker title={`Añadir a «${list.name}»`} multi exclude={members} confirmLabel="Añadir a la lista" onClose={() => setAdding(false)}
+            onDone={async ps => {
+              const ok = (await Promise.all(ps.map(p => cloud.rpc("add_list_member", { l: list.id, u: p.id })))).every(r => !r.error && r.data);
+              setAdding(false);
+              notify(ok ? { title: ps.length === 1 ? `${ps[0].name} ya está en la lista` : `${ps.length} personas añadidas` } : { title: "No se ha podido añadir", text: "Falta un paso en la base de datos: amigos-y-planes.sql." });
+              load();
+            }} />
+        )}
         <button className="tap" onClick={leave} style={{ display: "block", width: "100%", textAlign: "center", minHeight: 44, marginTop: 18, color: "#ff8a98", font: "700 13px var(--sans)" }}>
           {confirm ? (mine ? "Se borrará para todos. Toca otra vez" : "Toca otra vez para salir") : mine ? "Borrar la lista" : "Salir de la lista"}
         </button>
@@ -256,7 +270,7 @@ export function Lista() {
 
 // ─── En la ficha: «+ Añadir a una lista» ────────────────────────────────────
 
-export function AddToList({ m }: { m: Media }) {
+export function AddToList({ m, circle }: { m: Media; circle?: boolean }) {
   const { cloud, user, notify, go, setListId } = useHype();
   const [open, setOpen] = useState(false);
   const [lists, setLists] = useState<{ id: string; name: string; has: boolean }[] | null>(null);
@@ -293,9 +307,11 @@ export function AddToList({ m }: { m: Media }) {
 
   return (
     <>
-      <button className="tap" onClick={() => setOpen(true)} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", minHeight: 48, marginTop: 12, borderRadius: 16, border: "1px solid var(--line)", color: "var(--ink)", font: "800 14px var(--sans)" }}>
-        <span style={{ width: 16, height: 16, display: "grid" }}>{I.plus}</span>Añadir a una lista
-      </button>
+      {circle ? <Circle label="Añadir a una lista" onClick={() => setOpen(true)}>{I.plus}</Circle> : (
+        <button className="tap" onClick={() => setOpen(true)} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", minHeight: 48, marginTop: 12, borderRadius: 16, border: "1px solid var(--line)", color: "var(--ink)", font: "800 14px var(--sans)" }}>
+          <span style={{ width: 16, height: 16, display: "grid" }}>{I.plus}</span>Añadir a una lista
+        </button>
+      )}
       {open && (
         <div role="dialog" aria-modal="true" aria-label="Añadir a una lista" onClick={() => setOpen(false)} style={{ position: "absolute", inset: 0, zIndex: 45, background: "rgba(8,5,4,.6)", display: "flex", alignItems: "flex-end" }}>
           <div className="sheet-in" onClick={e => e.stopPropagation()} style={{ width: "100%", maxHeight: "75%", overflow: "auto", padding: "10px 20px calc(24px + env(safe-area-inset-bottom))", borderRadius: "26px 26px 0 0", background: "#21150f", boxSizing: "border-box" }}>
@@ -328,3 +344,29 @@ export function AddToList({ m }: { m: Media }) {
   );
 }
 
+
+// ─── En la ficha: «¿La vemos juntos?» ───────────────────────────────────────
+
+export function PlanButton({ m }: { m: Media }) {
+  const { cloud, user, proposePlan, notify } = useHype();
+  const [open, setOpen] = useState(false);
+  if (!cloud || !user) return null;
+  return (
+    <>
+      <Circle label="¿La vemos juntos? Proponérsela a tus amigos" onClick={() => setOpen(true)}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M21 3L10 14" /><path d="M21 3l-7 18-4-7-7-4z" /></svg>
+      </Circle>
+      {open && (
+        <PeoplePicker title="¿La vemos juntos?" multi confirmLabel="Proponer" onClose={() => setOpen(false)}
+          emptyFriends="Aún no sigues a nadie. Busca a tus amigos por su nombre o invítales desde Amigos."
+          onDone={async ps => {
+            const ok = await proposePlan(m, ps.map(p => p.id));
+            setOpen(false);
+            notify(ok
+              ? { title: "¡Propuesta enviada!", text: `${ps.length === 1 ? ps[0].name : `${ps.length} amigos`} recibirá${ps.length === 1 ? "" : "n"} un aviso para ver «${m.title}» contigo.` }
+              : { title: "No se ha podido enviar", text: "Falta un paso en la base de datos: amigos-y-planes.sql." });
+          }} />
+      )}
+    </>
+  );
+}

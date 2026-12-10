@@ -46,7 +46,7 @@ export interface Episode { n: number; name: string; runtime?: number; air?: stri
 
 export interface InboxItem {
   id: string;
-  kind: "llega" | "capitulo" | "estreno" | "seguidor" | "lista";
+  kind: "llega" | "capitulo" | "estreno" | "seguidor" | "lista" | "plan" | "respuesta";
   title: string;
   text: string;
   at: number;
@@ -54,6 +54,11 @@ export interface InboxItem {
   poster?: string | null;
   media?: { id: number; type: MediaType; title: string; poster?: string | null };
   provider?: Provider;
+  /** «¿La vemos juntos?» */
+  planId?: number;
+  answer?: "si" | "no";
+  listId?: string | null;
+  who?: { id: string; name: string; hue: number; avatar?: string | null };
 }
 
 export interface RadarItem {

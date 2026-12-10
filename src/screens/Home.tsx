@@ -57,7 +57,6 @@ export function Inicio() {
         <Logo size={26} />
         {!showcase && (
           <div style={{ display: "flex", gap: 8 }}>
-            <button className="tap icon-btn" onClick={() => go("calendario")} aria-label="Calendario de estrenos">{I.calendar}</button>
             <button className="tap icon-btn" onClick={() => go("avisos")} aria-label={unread ? `Avisos, ${unread} sin leer` : "Avisos"} style={{ position: "relative" }}>
               {I.bell}
               {unread > 0 && <span aria-hidden style={{ position: "absolute", top: 4, right: 4, minWidth: 16, height: 16, padding: "0 4px", boxSizing: "border-box", borderRadius: 8, background: "var(--fire)", color: "#fff", font: "800 10px/16px var(--sans)", textAlign: "center" }}>{unread > 9 ? "9+" : unread}</span>}

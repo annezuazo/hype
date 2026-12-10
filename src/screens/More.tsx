@@ -156,7 +156,12 @@ export function Radar() {
 
   return (
     <div className="screen">
-      <Header title="Tu radar" />
+      <Header title="Tu radar" right={
+        <div style={{ display: "flex", gap: 8 }}>
+          <button className="tap icon-btn" onClick={() => go("listas")} aria-label="Tus listas">{I.list}</button>
+          <button className="tap icon-btn" onClick={() => go("calendario")} aria-label="Calendario de estrenos">{I.calendar}</button>
+        </div>
+      } />
       {radar.length === 0 ? (
         <div style={{ flex: 1, display: "grid", placeItems: "center", padding: "0 34px 40px", textAlign: "center" }}>
           <div>

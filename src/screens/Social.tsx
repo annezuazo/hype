@@ -4,6 +4,7 @@ import type { Detail, Media, WatchedItem } from "../types";
 import { CATEGORIES } from "../genres";
 import { Header, I, Poster } from "../components/ui";
 import { drawShare, shareImage, type ShareKind } from "../lib/wrappedImage";
+import { PersonRow, SearchBox, usePeopleSearch } from "../components/People";
 
 // ─── Piezas comunes ──────────────────────────────────────────────────────────
 
@@ -78,30 +79,34 @@ function NameSetup() {
   );
 }
 
-// ─── En la ficha: "La he visto" + tu opinión ─────────────────────────────────
+const SKIP_KEY = "hype:sin-opinar";
+const skipped = (): string[] => { try { return JSON.parse(localStorage.getItem(SKIP_KEY) || "[]"); } catch { return []; } };
+const skip = (k: string) => { try { localStorage.setItem(SKIP_KEY, JSON.stringify([...skipped().filter(x => x !== k), k].slice(-300))); } catch { /* nada */ } };
 
-export function SeenCard({ d, m, onPublished }: { d: Detail | null; m: Media; onPublished?: () => void }) {
-  const { watched, markWatched, unmarkWatched, saveOpinion, removeOpinion, isCloud, user, notify, go } = useHype();
-  const [confirmDel, setConfirmDel] = useState(false);
-  const delOpinion = async () => {
-    if (!confirmDel) { setConfirmDel(true); setTimeout(() => setConfirmDel(false), 4000); return; }
-    setConfirmDel(false);
-    const ok = await removeOpinion(m);
-    if (ok) { setRating(0); setReactions([]); setBody(""); setSpoiler(false); setEditing(false); onPublished?.(); }
-    notify(ok ? { title: "Opinión borrada", text: "Sigue marcada como vista, pero ya no la ve nadie." } : { title: "No se ha podido borrar", text: "Revisa la conexión y vuelve a probar." });
-  };
-  const w = watched[keyOf(m)];
+const circleStyle = (on = false) => ({ width: 52, height: 52, flexShrink: 0, borderRadius: "50%", display: "grid", placeItems: "center", border: on ? 0 : "1px solid rgba(255,243,236,.16)", background: on ? "var(--flash)" : "var(--card)", color: on ? "var(--on-flash)" : "var(--ink)" }) as const;
+export function Circle({ label, onClick, children, on, disabled }: { label: string; onClick: () => void; children: React.ReactNode; on?: boolean; disabled?: boolean }) {
+  return <button className="tap" onClick={onClick} aria-label={label} title={label} disabled={disabled} style={{ ...circleStyle(on), opacity: disabled ? 0.5 : 1 }}><span style={{ width: 20, height: 20, display: "grid" }}>{children}</span></button>;
+}
+
+// ─── En la ficha: acciones + «La he visto» + tu opinión ─────────────────────
+
+export function SeenCard({ d, m, onPublished, hypeButton, circles }: { d: Detail | null; m: Media; onPublished?: () => void; hypeButton: React.ReactNode; circles: React.ReactNode }) {
+  const { watched, markWatched, unmarkWatched, saveOpinion, removeOpinion, isCloud, user, notify } = useHype();
+  const k = keyOf(m);
+  const w = watched[k];
   const [rating, setRating] = useState(w?.rating ?? 0);
   const [reactions, setReactions] = useState<string[]>(w?.reactions ?? []);
   const [body, setBody] = useState(w?.body ?? "");
   const [spoiler, setSpoiler] = useState(w?.spoiler ?? false);
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState(!w?.rating);
-  const published = !!w?.rating && w.rating === rating && (w.body ?? "") === body.trim() && w.spoiler === spoiler && w.reactions.join() === reactions.join();
+  const [editing, setEditing] = useState(false);
+  const [dismissed, setDismissed] = useState(() => skipped().includes(k));
+  const [confirmDel, setConfirmDel] = useState(false);
   const social = isCloud && !!user;
 
-  useEffect(() => { setRating(w?.rating ?? 0); setReactions(w?.reactions ?? []); setBody(w?.body ?? ""); setSpoiler(w?.spoiler ?? false); setEditing(!w?.rating); }, [keyOf(m)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setRating(w?.rating ?? 0); setReactions(w?.reactions ?? []); setBody(w?.body ?? ""); setSpoiler(w?.spoiler ?? false); setEditing(false); setDismissed(skipped().includes(k)); }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const published = !!w?.rating && w.rating === rating && (w.body ?? "") === body.trim() && w.spoiler === spoiler && w.reactions.join() === reactions.join();
   const publish = async () => {
     if (!rating || busy) return;
     setBusy(true);
@@ -110,51 +115,65 @@ export function SeenCard({ d, m, onPublished }: { d: Detail | null; m: Media; on
     if (ok) { setEditing(false); onPublished?.(); }
     notify(ok ? { title: social ? "¡Publicada!" : "Guardada", text: social ? "Tu opinión ya la pueden leer los demás." : "Tu opinión se ha guardado en este móvil." } : { title: "No se ha podido", text: "Revisa la conexión y vuelve a probar." });
   };
+  const notNow = () => { skip(k); setDismissed(true); setEditing(false); setRating(w?.rating ?? 0); };
+  const delOpinion = async () => {
+    if (!confirmDel) { setConfirmDel(true); setTimeout(() => setConfirmDel(false), 4000); return; }
+    setConfirmDel(false);
+    const ok = await removeOpinion(m);
+    if (ok) { setRating(0); setReactions([]); setBody(""); setSpoiler(false); setEditing(false); skip(k); setDismissed(true); onPublished?.(); }
+    notify(ok ? { title: "Opinión borrada" } : { title: "No se ha podido borrar" });
+  };
+  const mark = () => { if (d) { markWatched(d); setDismissed(false); setEditing(false); setRating(0); } };
+  const flameRow = (size: number, onPick: (n: number) => void, value: number) => (
+    <div role="group" aria-label="Valoración" style={{ display: "flex", gap: 6 }}>
+      {[1, 2, 3, 4, 5].map(n => (
+        <button key={n} className="tap" onClick={() => onPick(n)} aria-label={`${n} llamas`} aria-pressed={value === n}
+          style={{ flex: 1, height: size, borderRadius: 14, border: 0, background: "var(--raised)", display: "grid", placeItems: "center" }}>
+          <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden><path d={FLAME} fill={n <= value ? "var(--fire)" : "rgba(255,243,236,.16)"} /></svg>
+        </button>
+      ))}
+    </div>
+  );
+  const showQuick = !!w && !w.rating && !dismissed && !editing;
+  const showForm = !!w && editing;
 
   return (
-    <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
-      <button className="tap" disabled={!d} onClick={() => (w ? unmarkWatched(m) : d && markWatched(d))} aria-pressed={!!w}
-        style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, width: "100%", minHeight: 52, borderRadius: 16, font: "800 15px var(--sans)",
-          ...(w ? { border: 0, background: "var(--flash)", color: "var(--on-flash)" } : { border: "1px solid var(--line)", background: "transparent", color: "var(--ink)", opacity: d ? 1 : 0.5 }) }}>
-        <span style={{ width: 18, height: 18, display: "grid" }}>{I.check}</span>
-        {w ? "La he visto" : "¿La has visto? Márcala"}
-      </button>
-
-      {w && w.rating && !editing && (
-        <div style={{ display: "grid", gap: 8, padding: "14px 16px", borderRadius: 18, background: "var(--card)", border: "1px solid var(--line)" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-            <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span className="label">Tu nota</span>
-              <Flames n={w.rating} size={16} />
-            </span>
-            <span style={{ display: "flex", gap: 14 }}>
-              <button className="tap" onClick={delOpinion} style={{ minHeight: 36, padding: "0 4px", font: "800 13px var(--sans)", color: confirmDel ? "#ff8a98" : "var(--low)" }}>{confirmDel ? "¿Borrar?" : "Borrar"}</button>
-              <button className="tap" onClick={() => setEditing(true)} style={{ minHeight: 36, padding: "0 4px", font: "800 13px var(--sans)", color: "var(--fire-2)" }}>Editar</button>
-            </span>
+    <div style={{ display: "grid", gap: 12 }}>
+      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+        {w ? (
+          <div style={{ flex: 1, minWidth: 0, minHeight: 52, boxSizing: "border-box", display: "flex", alignItems: "center", gap: 10, padding: "0 6px 0 14px", borderRadius: 999, background: "var(--card)", border: "1px solid var(--line)" }}>
+            <button className="tap" onClick={() => unmarkWatched(m)} aria-label="Quitar de vistas" title="Quitar de vistas" style={{ width: 24, height: 24, borderRadius: "50%", background: "var(--flash)", color: "var(--on-flash)", display: "grid", placeItems: "center", flexShrink: 0 }}><span style={{ width: 14, height: 14, display: "grid" }}>{I.check}</span></button>
+            <span style={{ font: "800 14px var(--sans)" }}>Vista</span>
+            {w.rating ? <Flames n={w.rating} size={15} /> : <span className="muted" style={{ font: "700 12.5px var(--sans)" }}>sin nota</span>}
+            <button className="tap" onClick={() => { setEditing(true); setDismissed(false); }} style={{ marginLeft: "auto", minHeight: 40, padding: "0 10px", font: "800 13px var(--sans)", color: "var(--fire-2)" }}>{w.rating ? "Editar" : "Opinar"}</button>
           </div>
-          {w.reactions.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{w.reactions.map(x => <span key={x} style={{ padding: "4px 9px", borderRadius: 999, background: "rgba(255,90,31,.14)", color: "#ffb98a", font: "700 11.5px var(--sans)" }}>{x}</span>)}</div>}
-          {w.body && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: "var(--mid)", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{w.spoiler ? "⚠︎ Con spoilers · " : ""}«{w.body}»</p>}
+        ) : (
+          <>
+            <div style={{ flex: 1, minWidth: 0 }}>{hypeButton}</div>
+            <Circle label="La he visto" onClick={mark} disabled={!d}>{I.check}</Circle>
+          </>
+        )}
+        {circles}
+      </div>
+
+      {showQuick && (
+        <div className="a-rise" style={{ display: "grid", gap: 12, padding: 16, borderRadius: 20, background: "var(--card)", border: "1px solid rgba(255,210,63,.35)" }}>
+          <div style={{ font: "800 15px var(--display)", letterSpacing: "-.02em" }}>¡Vista! ¿Qué te ha parecido?</div>
+          {flameRow(50, n => { setRating(n); setEditing(true); }, 0)}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <button className="tap" onClick={notNow} style={{ minHeight: 40, padding: "0 16px", borderRadius: 999, border: "1px solid var(--line)", color: "var(--ink)", font: "800 13px var(--sans)" }}>Ahora no</button>
+            <span className="muted" style={{ fontSize: 12 }}>Toca una llama para opinar</span>
+          </div>
         </div>
       )}
 
-      {w && !w.rating && !editing && (
-        <button className="tap" onClick={() => setEditing(true)} style={{ display: "block", width: "100%", textAlign: "center", minHeight: 48, borderRadius: 16, border: "1px dashed rgba(255,243,236,.25)", color: "var(--ink)", font: "800 14px var(--sans)" }}>+ Opinar sobre ella</button>
-      )}
-
-      {w && editing && (
+      {showForm && (
         <div style={{ display: "grid", gap: 14, padding: 16, borderRadius: 20, background: "var(--card)", border: "1px solid var(--line)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
             <span style={{ font: "800 15px var(--display)", letterSpacing: "-.02em" }}>¿Qué te ha parecido?</span>
             <span style={{ font: "800 12.5px var(--sans)", color: "var(--fire-2)" }}>{rating ? RATING_NAMES[rating - 1] : ""}</span>
           </div>
-          <div role="group" aria-label="Valoración" style={{ display: "flex", gap: 6 }}>
-            {[1, 2, 3, 4, 5].map(n => (
-              <button key={n} className="tap" onClick={() => setRating(n)} aria-label={`${n} llamas`} aria-pressed={rating === n}
-                style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: "var(--raised)", display: "grid", placeItems: "center" }}>
-                <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden><path d={FLAME} fill={n <= rating ? "var(--fire)" : "rgba(255,243,236,.16)"} /></svg>
-              </button>
-            ))}
-          </div>
+          {flameRow(50, setRating, rating)}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
             {REACTIONS.map(r => {
               const on = reactions.includes(r);
@@ -166,30 +185,65 @@ export function SeenCard({ d, m, onPublished }: { d: Detail | null; m: Media; on
             <textarea value={body} onChange={e => setBody(e.target.value.slice(0, 600))} rows={3} placeholder="Cuéntalo sin destripar nada…"
               style={{ width: "100%", boxSizing: "border-box", resize: "none", borderRadius: 14, border: "1px solid var(--line)", background: "var(--bg)", color: "var(--ink)", padding: "12px 14px", fontSize: 15, fontFamily: "inherit", outline: "none" }} />
           </label>
+          <button className="tap" role="switch" aria-checked={spoiler} onClick={() => setSpoiler(s => !s)} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 40, font: "700 13px var(--sans)", color: "var(--ink)" }}>
+            <span style={{ width: 42, height: 24, borderRadius: 12, padding: 3, boxSizing: "border-box", background: spoiler ? "var(--fire)" : "var(--raised)", transition: "background .2s" }}>
+              <span style={{ display: "block", width: 18, height: 18, borderRadius: 9, background: "#fff", transform: `translateX(${spoiler ? 18 : 0}px)`, transition: "transform .2s" }} />
+            </span>
+            Tiene spoilers
+          </button>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-            <button className="tap" role="switch" aria-checked={spoiler} onClick={() => setSpoiler(s => !s)} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, font: "700 13px var(--sans)", color: "var(--ink)" }}>
-              <span style={{ width: 42, height: 24, borderRadius: 12, padding: 3, boxSizing: "border-box", background: spoiler ? "var(--fire)" : "var(--raised)", transition: "background .2s" }}>
-                <span style={{ display: "block", width: 18, height: 18, borderRadius: 9, background: "#fff", transform: `translateX(${spoiler ? 18 : 0}px)`, transition: "transform .2s" }} />
-              </span>
-              Tiene spoilers
-            </button>
+            {w.rating
+              ? <button className="tap" onClick={() => { setRating(w.rating ?? 0); setReactions(w.reactions); setBody(w.body ?? ""); setSpoiler(w.spoiler); setEditing(false); }} style={{ minHeight: 44, padding: "0 16px", borderRadius: 999, border: "1px solid var(--line)", color: "var(--ink)", font: "800 13px var(--sans)" }}>Cancelar</button>
+              : <button className="tap" onClick={notNow} style={{ minHeight: 44, padding: "0 16px", borderRadius: 999, border: "1px solid var(--line)", color: "var(--ink)", font: "800 13px var(--sans)" }}>Ahora no</button>}
             <button className="tap" onClick={publish} disabled={!rating || busy || published}
               style={{ minHeight: 44, padding: "0 20px", borderRadius: 999, border: 0, background: published ? "var(--raised)" : "var(--flame-deep)", color: "#fff", font: "800 13.5px var(--sans)", opacity: rating ? 1 : 0.5 }}>
               {busy ? "…" : published ? "Publicada ✓" : social ? "Publicar" : "Guardar"}
             </button>
           </div>
-          {w.rating && <button className="tap" onClick={() => { setRating(w.rating ?? 0); setReactions(w.reactions); setBody(w.body ?? ""); setSpoiler(w.spoiler); setEditing(false); }} style={{ justifySelf: "center", minHeight: 36, font: "700 12.5px var(--sans)", color: "var(--low)" }}>Cancelar</button>}
+          {w.rating && <button className="tap" onClick={delOpinion} style={{ justifySelf: "center", minHeight: 36, font: "700 12.5px var(--sans)", color: confirmDel ? "#ff8a98" : "var(--low)" }}>{confirmDel ? "¿Seguro? Toca otra vez para borrarla" : "Borrar mi opinión"}</button>}
           {!social && <div className="muted" style={{ fontSize: 12 }}>Sin cuenta, tu opinión solo se guarda en este móvil.</div>}
         </div>
       )}
-
-      {social && (
-        <button className="tap" onClick={() => go("opiniones")} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", borderRadius: 16, background: "var(--card)", border: "1px solid var(--line)", color: "var(--ink)", textAlign: "left" }}>
-          <span style={{ font: "800 14px var(--sans)" }}>Opiniones de la gente</span>
-          <span style={{ width: 16, height: 16, display: "grid", color: "var(--fire-2)", transform: "rotate(180deg)" }}>{I.back}</span>
-        </button>
-      )}
     </div>
+  );
+}
+
+/** Al final de la ficha: dos opiniones y «Ver todas» */
+export function OpinionesPreview({ m, refresh }: { m: Media; refresh: number }) {
+  const { cloud, user, go } = useHype();
+  const [rows, setRows] = useState<(Review & { count?: number })[] | null>(null);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!cloud || !user) return;
+    (async () => {
+      const { data, count: c } = await cloud.from("watched").select("id,user_id,rating,reactions,body,spoiler,updated_at", { count: "exact" })
+        .eq("media_type", m.type).eq("tmdb_id", m.id).not("rating", "is", null).order("updated_at", { ascending: false }).limit(6);
+      const list = (data ?? []).filter((r: any) => r.body && !r.spoiler).slice(0, 2);
+      const { data: ps } = list.length ? await cloud.from("public_profiles").select("*").in("id", list.map((r: any) => r.user_id)) : { data: [] as any[] };
+      const P = new Map((ps ?? []).map((p: any) => [p.id, p]));
+      setCount(c ?? 0);
+      setRows(list.map((r: any) => ({ ...r, name: r.user_id === user.id ? "Tú" : P.get(r.user_id)?.name ?? "Alguien de HYPE", hue: P.get(r.user_id)?.hue ?? 20, avatar: P.get(r.user_id)?.avatar ?? null, likes: 0, liked: false })));
+    })().catch(() => setRows([]));
+  }, [cloud, user, m.id, m.type, refresh]);
+  if (!cloud || !user || rows === null) return null;
+  return (
+    <section style={{ marginTop: 26, paddingBottom: 26 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+        <h2 className="h2">Opiniones</h2>
+        {count > 0 && <button className="tap" onClick={() => go("opiniones")} style={{ minHeight: 36, font: "800 13px var(--sans)", color: "var(--fire-2)" }}>Ver {count === 1 ? "la opinión" : `las ${count}`}</button>}
+      </div>
+      {!rows.length ? (
+        <p className="muted" style={{ fontSize: 13.5, margin: "8px 0 0" }}>{count ? "Hay notas, pero sin comentario todavía." : "Aún nadie ha opinado. Cuando la veas, sé la primera."}</p>
+      ) : rows.map(r => (
+        <div key={r.id} style={{ display: "flex", gap: 10, padding: "12px 0", borderTop: "1px solid var(--line)" }}>
+          <Avatar name={r.name} hue={r.hue} src={r.avatar} size={32} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, font: "800 13.5px var(--sans)" }}>{r.name}<Flames n={r.rating} size={12} /></div>
+            <div style={{ fontSize: 13.5, lineHeight: 1.45, color: "var(--mid)", marginTop: 4, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{r.body}</div>
+          </div>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -609,7 +663,10 @@ type FeedItem = { id: number; user_id: string; title: string; poster: string | n
 type Plan = { tmdb_id: number; media_type: "movie" | "tv"; title: string; poster: string | null; friends: string[] };
 
 export function Amigos() {
-  const { cloud, user, publicName, following, go, open, notify } = useHype();
+  const { cloud, user, publicName, following, go, open, notify, follow, unfollow } = useHype();
+  const [q, setQ] = useState("");
+  const found = usePeopleSearch(q);
+  const searching = q.trim().length >= 2;
   const [people, setPeople] = useState<{ id: string; name: string; hue: number; avatar?: string | null }[]>([]);
   const [feed, setFeed] = useState<FeedItem[] | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -628,10 +685,11 @@ export function Amigos() {
   }, [cloud, user, publicName, following]);
 
   const invite = async () => {
-    const text = "Te invito a HYPE: guardas las series y pelis que te dan hype y te avisa cuando llegan a tus plataformas.";
+    const url = `${location.origin}/app?amigo=${user!.id}`;
+    const text = `${publicName ?? "Te"} te invita a HYPE: guardas las series y pelis que te dan hype y te avisa cuando llegan a tus plataformas. Abre el enlace y nos seguimos.`;
     try {
-      if (navigator.share) await navigator.share({ title: "HYPE", text, url: location.origin });
-      else { await navigator.clipboard.writeText(`${text} ${location.origin}`); notify({ title: "Enlace copiado", text: "Pégalo en el grupo de tu cuadrilla." }); }
+      if (navigator.share) await navigator.share({ title: "HYPE", text, url });
+      else { await navigator.clipboard.writeText(`${text} ${url}`); notify({ title: "Enlace copiado", text: "Pégalo en el grupo de tu cuadrilla." }); }
     } catch { /* cancelado */ }
   };
 
@@ -642,8 +700,23 @@ export function Amigos() {
   return (
     <div className="screen">
       <Header back title="Amigos" />
+      <div className="pad" style={{ flexShrink: 0, marginBottom: 12 }}><SearchBox value={q} onChange={setQ} placeholder="Buscar gente por su nombre" /></div>
       <div className="scroll" style={{ padding: "0 20px 16px", display: "grid", gap: 16, alignContent: "start" }}>
-        {people.length > 0 && (
+        {searching && (
+          found === null ? <div className="skel" style={{ height: 120 }} /> : !found.length ? (
+            <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>No hay nadie en HYPE que se llame «{q.trim()}». Invítale con el botón de abajo.</div>
+          ) : (
+            <div>{found.map(p => {
+              const on = following.includes(p.id);
+              return <PersonRow key={p.id} p={p} right={
+                <button className="tap" onClick={() => (on ? unfollow(p.id) : follow(p.id))} aria-pressed={on}
+                  style={{ minHeight: 36, padding: "0 14px", borderRadius: 999, font: "800 12.5px var(--sans)", background: on ? "var(--raised)" : "var(--flame-deep)", color: "#fff" }}>{on ? "Siguiendo" : "Seguir"}</button>
+              } />;
+            })}</div>
+          )
+        )}
+        {searching && <button className="tap btn primary" onClick={invite} style={{ fontSize: 13.5 }}>Invitar a alguien que no está</button>}
+        {!searching && people.length > 0 && (
           <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 2 }}>
             {people.map(p => (
               <span key={p.id} style={{ display: "grid", justifyItems: "center", gap: 6, width: 58, flexShrink: 0 }}>
@@ -654,7 +727,7 @@ export function Amigos() {
           </div>
         )}
 
-        {plans.map(pl => (
+        {!searching && plans.map(pl => (
           <button key={`${pl.media_type}-${pl.tmdb_id}`} className="tap" onClick={() => open({ id: pl.tmdb_id, type: pl.media_type, title: pl.title, poster: pl.poster })}
             style={{ display: "flex", gap: 14, alignItems: "center", padding: 14, borderRadius: 20, textAlign: "left", color: "var(--ink)", background: "linear-gradient(135deg, rgba(255,122,47,.22), rgba(216,31,88,.18))", border: "1px solid rgba(255,90,31,.35)" }}>
             <span style={{ width: 50, flexShrink: 0 }}><Poster m={{ id: pl.tmdb_id, title: pl.title, poster: pl.poster }} width={50} /></span>
@@ -666,10 +739,12 @@ export function Amigos() {
           </button>
         ))}
 
+        {!searching && <>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <button className="tap btn ghost" onClick={() => go("match")} style={{ fontSize: 13.5 }}>Encuentra tu match</button>
           <button className="tap btn primary" onClick={invite} style={{ fontSize: 13.5 }}>Invitar amigos</button>
         </div>
+        <p className="muted" style={{ margin: "-6px 0 0", fontSize: 12, lineHeight: 1.45, textAlign: "center" }}>Quien abra tu enlace y se cree la cuenta pasará a seguirte, y tú a él.</p>
 
         <h2 className="label" style={{ margin: "6px 0 0" }}>Lo último</h2>
         {feed === null ? <div className="skel" style={{ height: 140 }} /> : feed.length === 0 ? (
@@ -694,6 +769,7 @@ export function Amigos() {
             })}
           </div>
         )}
+        </>}
       </div>
     </div>
   );

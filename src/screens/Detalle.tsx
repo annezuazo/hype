@@ -3,9 +3,9 @@ import { IMG, cleanProviders, details, providerLink } from "../api";
 import { keyOf, useHype } from "../store";
 import type { Detail, Provider } from "../types";
 import { I, Poster, ProviderBadge } from "../components/ui";
-import { SeenCard, useHypeScore } from "./Social";
+import { OpinionesPreview, SeenCard, useHypeScore } from "./Social";
 import { PorDondeVas } from "./Capitulos";
-import { AddToList } from "./Listas";
+import { AddToList, PlanButton } from "./Listas";
 
 function ProviderRow({ p, mine, href }: { p: Provider; mine: boolean; href?: string }) {
   const body = (
@@ -88,7 +88,7 @@ export function Detalle() {
     <div className="screen">
       <div className="scroll">
         <div style={{ position: "relative", minHeight: 230 }}>
-          {backdrop && <img src={backdrop} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.55 }} />}
+          {backdrop && <img src={backdrop} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: playing ? 0 : showcase ? 0.55 : 0.8, transition: "opacity .8s 2.2s" }} />}
           <button className="tap icon-btn" onClick={back} aria-label="Volver" style={{ position: "absolute", top: 12, left: 12, background: "rgba(18,12,10,.6)", border: 0, zIndex: 2 }}>{I.back}</button>
           {playing && d?.trailer && (
             <div aria-hidden className="hero-video">
@@ -97,7 +97,7 @@ export function Detalle() {
                 allow="autoplay; encrypted-media" />
             </div>
           )}
-          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(18,12,10,.15), rgba(18,12,10,.1) 40%, var(--bg) 94%)", pointerEvents: "none" }} />
+          <div style={{ position: "absolute", inset: 0, background: showcase ? "linear-gradient(180deg, rgba(18,12,10,.2), var(--bg) 92%)" : "linear-gradient(180deg, rgba(18,12,10,.35) 0%, rgba(18,12,10,0) 22%, rgba(18,12,10,0) 52%, rgba(18,12,10,.75) 80%, var(--bg) 100%)", pointerEvents: "none" }} />
           {playing && (
             <button className="tap" onClick={toggleSound} aria-label={sound ? "Quitar el sonido del tráiler" : "Poner el sonido del tráiler"} aria-pressed={sound}
               style={{ position: "absolute", top: 12, right: 12, zIndex: 2, display: "inline-flex", alignItems: "center", gap: 7, minHeight: 40, padding: "0 13px 0 11px", borderRadius: 999, background: "rgba(18,12,10,.66)", color: "#fff", font: "800 12.5px var(--sans)", backdropFilter: "blur(8px)" }}>
@@ -132,13 +132,21 @@ export function Detalle() {
         </div>
 
         <div className="pad" style={{ marginTop: 18 }}>
-          {!seen && <button className={`tap btn ${saved ? "ghost" : "primary"}`} onClick={toggle} aria-pressed={saved}>
-            <span style={{ width: 18, height: 18, display: "grid" }}>{saved ? I.check : I.flame}</span>
-            {saved ? "En tu radar" : "Me da HYPE · Añadir al radar"}
-          </button>}
-          {!showcase && <SeenCard d={d} m={m} onPublished={() => setRefresh(r => r + 1)} />}
-          {!showcase && !seen && d && d.type === "tv" && (d.seasonList?.length ?? 0) > 0 && <PorDondeVas d={d} />}
-          {!showcase && <AddToList m={m} />}
+          {showcase ? (
+            <button className={`tap btn ${saved ? "ghost" : "primary"}`} onClick={toggle} aria-pressed={saved}>
+              <span style={{ width: 18, height: 18, display: "grid" }}>{saved ? I.check : I.flame}</span>
+              {saved ? "En tu radar" : "Me da HYPE · Añadir al radar"}
+            </button>
+          ) : (
+            <SeenCard d={d} m={m} onPublished={() => setRefresh(r => r + 1)}
+              hypeButton={
+                <button className={`tap btn ${saved ? "ghost" : "primary"}`} onClick={toggle} aria-pressed={saved} style={{ minHeight: 52, padding: "0 14px" }}>
+                  <span style={{ width: 18, height: 18, display: "grid" }}>{saved ? I.check : I.flame}</span>
+                  {saved ? "En tu radar" : "Me da HYPE"}
+                </button>
+              }
+              circles={<><AddToList m={m} circle /><PlanButton m={m} /></>} />
+          )}
 
           <h2 className="h2" style={{ margin: "26px 0 6px" }}>Dónde verla</h2>
           {!d && !failed ? (
@@ -162,17 +170,20 @@ export function Detalle() {
             {showcase && d?.where.link && <> · <a href={d.where.link} target="_blank" rel="noopener noreferrer" style={{ color: "var(--fire-2)" }}>ver todas las opciones</a></>}
           </div>
 
+          {!showcase && !seen && d && d.type === "tv" && (d.seasonList?.length ?? 0) > 0 && <PorDondeVas d={d} />}
+
           {d && d.genres.length > 0 && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 24 }}>{d.genres.map(g => <span key={g} className="chip" style={{ padding: "6px 11px", fontSize: 12 }}>{g}</span>)}</div>
           )}
           {m.overview && <p style={{ margin: "16px 0 0", fontSize: 15, lineHeight: 1.55, color: "var(--mid)" }}>{m.overview}</p>}
           {d && d.cast.length > 0 && (
-            <div style={{ marginTop: 18, paddingBottom: 30 }}>
+            <div style={{ marginTop: 18, paddingBottom: showcase ? 30 : 0 }}>
               <div className="label" style={{ marginBottom: 6 }}>Reparto</div>
               <div style={{ fontSize: 14 }}>{d.cast.join(" · ")}</div>
             </div>
           )}
           {failed && <div className="muted" style={{ padding: "20px 0" }}>No hemos podido cargar la ficha. Revisa la conexión.</div>}
+          {!showcase && <OpinionesPreview m={m} refresh={refresh} />}
         </div>
       </div>
     </div>

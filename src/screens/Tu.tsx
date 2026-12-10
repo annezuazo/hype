@@ -167,6 +167,13 @@ export function Tu() {
           </span>
           <button className="tap" onClick={() => go("plataformas")} style={{ minHeight: 36, color: "var(--fire-2)", font: "800 13px var(--sans)" }}>Editar</button>
         </div>
+        {myPlatforms.length > 0 && (
+          <button className="tap" onClick={() => go("compensa")} style={{ ...box, display: "flex", alignItems: "center", gap: 12, width: "100%", marginTop: 10, padding: "12px 16px", color: "var(--ink)", textAlign: "left" }}>
+            <span style={{ width: 36, height: 36, borderRadius: 12, display: "grid", placeItems: "center", background: "rgba(255,90,31,.14)", color: "var(--fire-2)", flexShrink: 0 }}><span style={{ width: 18, height: 18, display: "grid" }}>{I.euro}</span></span>
+            <span style={{ flex: 1 }}><span style={{ display: "block", font: "800 14.5px var(--sans)" }}>¿Te compensa?</span><span className="muted" style={{ display: "block", fontSize: 12, marginTop: 2 }}>Lo que pagas frente a lo que ves</span></span>
+            <span className="muted">→</span>
+          </button>
+        )}
 
         {/* Lo que has visto */}
         <SectionTitle action={items.length > 0 && <button className="tap" onClick={() => go("vistos")} style={{ font: "800 13px var(--sans)", color: "var(--fire-2)" }}>Ver todo</button>}>
@@ -184,18 +191,6 @@ export function Tu() {
             ))}
           </div>
         )}
-
-        {/* Más cosas */}
-        <SectionTitle>Lo tuyo</SectionTitle>
-        <div style={box}>
-          {([["listas", I.list, "Tus listas", "Para ver en pareja, con la cuadrilla…"], ["calendario", I.calendar, "Estrenos", "Cuándo sale lo que esperas"], ["compensa", I.euro, "¿Te compensa?", "Lo que pagas frente a lo que ves"]] as const).map(([to, icon, t, sub], i) => (
-            <button key={to} className="tap" onClick={() => go(to)} style={{ ...rowStyle, minHeight: 62, justifyContent: "flex-start", ...(i === 2 ? { borderBottom: 0 } : {}) }}>
-              <span style={{ width: 36, height: 36, borderRadius: 12, display: "grid", placeItems: "center", background: "rgba(255,90,31,.14)", color: "var(--fire-2)", flexShrink: 0 }}><span style={{ width: 18, height: 18, display: "grid" }}>{icon}</span></span>
-              <span style={{ flex: 1 }}><span style={{ display: "block" }}>{t}</span><span className="muted" style={{ display: "block", fontSize: 12, fontWeight: 600, marginTop: 2 }}>{sub}</span></span>
-              <span className="muted">→</span>
-            </button>
-          ))}
-        </div>
 
         {/* Gente */}
         {account && (
