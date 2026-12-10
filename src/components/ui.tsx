@@ -155,9 +155,52 @@ export function TabBar() {
 }
 
 // ─── Aviso tipo notificación ────────────────────────────────────────────────
+const ERROR_RE = /no se ha podido|sin conexión|bloquead|no hemos podido|error/i;
+
 export function Banner({ framed }: { framed: boolean }) {
-  const { notice, hideNotice, showcase } = useHype();
+  const { notice, hideNotice, showcase, screen } = useHype();
   if (!notice) return null;
+
+  if (!showcase) {
+    // Encima de la barra de menú si la hay; si no, abajo del todo
+    const bottom = TAB_SCREENS.includes(screen) ? "calc(84px + env(safe-area-inset-bottom))" : "calc(18px + env(safe-area-inset-bottom))";
+    const ms = notice.ms ?? 4200;
+    // A · Novedad (algo de tu radar): tarjeta con cartel
+    if (notice.poster !== undefined) {
+      return (
+        <div key={notice.id} className="toast-card" role="status" style={{ bottom }}>
+          <button className="tap" onClick={() => { hideNotice(); notice.onTap?.(); }} style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, minWidth: 0, textAlign: "left", color: "var(--ink)" }}>
+            <span style={{ width: 42, flexShrink: 0 }}><Poster m={{ id: 7, title: "", poster: notice.poster }} width={42} /></span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 6, font: "800 14.5px var(--sans)" }}>
+                <span style={{ width: 14, height: 14, display: "grid", color: "var(--fire)", flexShrink: 0 }}>{I.flame}</span>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{notice.title ?? "HYPE"}</span>
+              </span>
+              <span style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3, fontSize: 12.5, color: "var(--mid)" }}>
+                {notice.provider && <ProviderBadge p={notice.provider} size={16} />}
+                <span style={{ flex: 1, minWidth: 0 }}>{notice.text}</span>
+              </span>
+            </span>
+            {notice.onTap && <span style={{ padding: "9px 14px", borderRadius: 999, background: "var(--ink)", color: "var(--bg)", font: "800 12.5px var(--sans)", flexShrink: 0 }}>Ver</span>}
+          </button>
+          <button className="tap" onClick={hideNotice} aria-label="Cerrar" style={{ width: 30, height: 30, flexShrink: 0, color: "var(--low)", font: "800 18px var(--sans)" }}>×</button>
+          <span className="toast-time" style={{ animationDuration: `${ms}ms` }} />
+        </div>
+      );
+    }
+    // C · Confirmación o aviso pequeño: pastilla
+    const bad = ERROR_RE.test(`${notice.title ?? ""}`);
+    return (
+      <button key={notice.id} className="toast-pill" role="status" style={{ bottom }} onClick={() => { hideNotice(); notice.onTap?.(); }}>
+        <span style={{ width: 22, height: 22, flexShrink: 0, borderRadius: 11, display: "grid", placeItems: "center", background: bad ? "#ff5a6e" : "var(--flash)", color: bad ? "#fff" : "var(--on-flash)", font: "900 12px var(--sans)" }}>{bad ? "!" : "✓"}</span>
+        <span style={{ minWidth: 0, textAlign: "left" }}>
+          <span style={{ display: "block", font: "800 13.5px var(--sans)" }}>{notice.title ?? "Hecho"}</span>
+          {notice.text && <span style={{ display: "block", font: "600 12px/1.35 var(--sans)", opacity: 0.7, marginTop: 1 }}>{notice.text}</span>}
+        </span>
+      </button>
+    );
+  }
+
   return (
     <button key={notice.id} className="tap banner" role="status" style={{ top: framed ? 44 : "calc(10px + env(safe-area-inset-top))" }}
       onClick={() => { hideNotice(); notice.onTap?.(); }}>

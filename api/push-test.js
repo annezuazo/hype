@@ -10,8 +10,8 @@ export default async function handler(req, res) {
   if (error || !data?.user) return res.status(401).json({ error: "unauthorized" });
   try {
     const r = await pushToUser(db, data.user.id, {
-      title: "HYPE",
-      body: "¡Así te avisaremos cuando algo de tu radar llegue a tus plataformas! 🔥",
+      title: "Aviso de prueba 🔥",
+      body: "Así te avisaremos cuando algo de tu radar llegue a tus plataformas.",
       url: "/?ir=radar",
       tag: "hype-test",
     });

@@ -4,7 +4,8 @@ import { Banner, TAB_SCREENS, TabBar } from "./components/ui";
 import { Bienvenida, Cuenta, Plataformas } from "./screens/Onboarding";
 import { Buscar, Inicio } from "./screens/Home";
 import { Detalle } from "./screens/Detalle";
-import { Ajustes, QueVemos, Radar } from "./screens/More";
+import { QueVemos, Radar } from "./screens/More";
+import { Tu, Vistos } from "./screens/Tu";
 import { Amigos, Match, Opiniones, Wrapped } from "./screens/Social";
 
 const SCREENS: Record<Screen, () => JSX.Element | null> = {
@@ -16,7 +17,8 @@ const SCREENS: Record<Screen, () => JSX.Element | null> = {
   detalle: Detalle,
   quevemos: QueVemos,
   radar: Radar,
-  ajustes: Ajustes,
+  ajustes: Tu,
+  vistos: Vistos,
   opiniones: Opiniones,
   wrapped: Wrapped,
   match: Match,

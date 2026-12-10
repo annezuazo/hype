@@ -19,7 +19,7 @@ function usePersistent<T>(key: string, initial: T, ns = "hype") {
   return [value, setValue] as const;
 }
 
-export type Notice = { title?: string; text: string; onTap?: () => void; ms?: number; id?: number; poster?: string | null; provider?: Provider };
+export type Notice = { title?: string; text?: string; onTap?: () => void; ms?: number; id?: number; poster?: string | null; provider?: Provider };
 export const keyOf = (m: { id: number; type: MediaType }) => `${m.type}-${m.id}`;
 export type AuthResult = { ok: boolean; message?: string; needsConfirm?: boolean };
 

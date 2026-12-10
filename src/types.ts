@@ -48,7 +48,7 @@ export interface RadarItem {
 }
 
 export type Screen = "bienvenida" | "cuenta" | "plataformas" | "inicio" | "buscar" | "detalle" | "quevemos" | "radar" | "ajustes"
-  | "opiniones" | "wrapped" | "match" | "amigos";
+  | "opiniones" | "wrapped" | "match" | "amigos" | "vistos";
 
 /** Algo que has visto (y, si le pones nota, tu opinión pública) */
 export interface WatchedItem {

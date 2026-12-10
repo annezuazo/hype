@@ -290,7 +290,7 @@ export function Opiniones() {
 
 // ─── HYPE Wrapped ────────────────────────────────────────────────────────────
 
-const GENRE_NAME = new Map<number, string>();
+export const GENRE_NAME = new Map<number, string>();
 for (const c of CATEGORIES) for (const id of [...(c.movie ?? []), ...(c.tv ?? [])]) if (!GENRE_NAME.has(id)) GENRE_NAME.set(id, c.es);
 
 export function wrappedStats(items: WatchedItem[]) {
