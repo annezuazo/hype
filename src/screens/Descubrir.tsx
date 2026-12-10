@@ -5,6 +5,8 @@ import { keyOf, useHype } from "../store";
 import type { Detail, Media } from "../types";
 import { Header, I, MediaCard, Section, SkelRow } from "../components/ui";
 import { today } from "../lib/agenda";
+import { usePeopleSearch } from "../components/People";
+import { Avatar } from "./Social";
 
 /** Lo que más te ha gustado últimamente → sus recomendaciones */
 export function useBecause(max = 2) {
@@ -89,7 +91,7 @@ export function PeopleRow({ query }: { query: string }) {
   if (!people.length) return null;
   return (
     <section style={{ marginBottom: 18 }}>
-      <div className="label pad" style={{ marginBottom: 10 }}>Gente</div>
+      <div className="label pad" style={{ marginBottom: 10 }}>Actores y directores</div>
       <div className="hrow" style={{ gap: 14 }}>
         {people.map(p => (
           <button key={p.id} className="tap" onClick={() => { setPersonId(p.id); go("persona"); }} style={{ width: 84, flexShrink: 0, display: "grid", justifyItems: "center", gap: 6, textAlign: "center", color: "var(--ink)" }}>
@@ -151,5 +153,30 @@ export function Persona() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Buscar: gente de HYPE (tus amigos) por su nombre o su correo */
+export function HypePeopleRow({ query }: { query: string }) {
+  const { following, follow, unfollow, user } = useHype();
+  const found = usePeopleSearch(user ? query : "");
+  if (!found?.length) return null;
+  return (
+    <section style={{ marginBottom: 18 }}>
+      <div className="label pad" style={{ marginBottom: 10 }}>En HYPE</div>
+      <div className="hrow" style={{ gap: 14 }}>
+        {found.map(p => {
+          const on = following.includes(p.id);
+          return (
+            <div key={p.id} style={{ width: 92, flexShrink: 0, display: "grid", justifyItems: "center", gap: 6, textAlign: "center" }}>
+              <Avatar name={p.name} hue={p.hue} src={p.avatar} size={64} />
+              <span style={{ font: "800 12.5px/1.2 var(--sans)" }}>{p.name}</span>
+              <button className="tap" onClick={() => (on ? unfollow(p.id) : follow(p.id))} aria-pressed={on}
+                style={{ minHeight: 30, padding: "0 12px", borderRadius: 999, font: "800 11.5px var(--sans)", background: on ? "var(--raised)" : "var(--flame-deep)", color: "#fff" }}>{on ? "Siguiendo" : "Seguir"}</button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

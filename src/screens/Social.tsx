@@ -52,6 +52,21 @@ function NeedAccount({ what }: { what: string }) {
   );
 }
 
+/** Al entrar sin nombre: lo pedimos para que tus amigos te encuentren */
+export function NamePrompt() {
+  const { synced, publicName, user, isCloud, screen } = useHype();
+  const [later, setLater] = useState(() => { try { return sessionStorage.getItem("hype:nombre-luego") === "1"; } catch { return false; } });
+  if (!isCloud || !user || !synced || publicName || later || ["bienvenida", "cuenta", "plataformas"].includes(screen)) return null;
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Tu nombre en HYPE" style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(8,5,4,.75)", display: "grid", placeItems: "center", padding: 20 }}>
+      <div className="a-rise" style={{ width: "min(420px, 100%)", padding: "20px 0 16px", borderRadius: 24, background: "#21150f", border: "1px solid var(--line)", boxShadow: "0 30px 70px rgba(0,0,0,.6)" }}>
+        <NameSetup />
+        <button className="tap" onClick={() => { try { sessionStorage.setItem("hype:nombre-luego", "1"); } catch { /* nada */ } setLater(true); }} style={{ display: "block", margin: "10px auto 0", minHeight: 40, font: "700 13px var(--sans)", color: "var(--low)" }}>Ahora no</button>
+      </div>
+    </div>
+  );
+}
+
 /** Pide el nombre que verán los demás (una vez) */
 function NameSetup() {
   const { setPublicName, notify } = useHype();
@@ -68,7 +83,7 @@ function NameSetup() {
   return (
     <form onSubmit={save} className="pad" style={{ display: "grid", gap: 14, paddingTop: 10 }}>
       <div className="h2" style={{ fontSize: 22 }}>¿Cómo te llamamos?</div>
-      <p className="muted" style={{ fontSize: 14, margin: 0 }}>Es el nombre que verán tus amigos y la gente que lea tus opiniones. Puedes cambiarlo cuando quieras.</p>
+      <p className="muted" style={{ fontSize: 14, margin: 0 }}>Es el nombre con el que tus amigos te encontrarán, y el que verá la gente que lea tus opiniones. Puedes cambiarlo cuando quieras.</p>
       <label>
         <span className="label" style={{ display: "block", marginBottom: 8 }}>Tu nombre en HYPE</span>
         <input value={name} onChange={e => setName(e.target.value)} maxLength={30} placeholder="Ej.: Anne" autoComplete="nickname"
@@ -724,11 +739,11 @@ export function Amigos() {
   return (
     <div className="screen">
       <Header back title="Amigos" />
-      <div className="pad" style={{ flexShrink: 0, marginBottom: 12 }}><SearchBox value={q} onChange={setQ} placeholder="Buscar gente por su nombre" /></div>
+      <div className="pad" style={{ flexShrink: 0, marginBottom: 12 }}><SearchBox value={q} onChange={setQ} placeholder="Nombre o correo de tu amigo" /></div>
       <div className="scroll" style={{ padding: "0 20px 16px", display: "grid", gap: 16, alignContent: "start" }}>
         {searching && (
           found === null ? <div className="skel" style={{ height: 120 }} /> : !found.length ? (
-            <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>No hay nadie en HYPE que se llame «{q.trim()}». Invítale con el botón de abajo.</div>
+            <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>{q.includes("@") ? "No hay ninguna cuenta con ese correo." : <>No hay nadie en HYPE que se llame «{q.trim()}». Si ya tiene cuenta, puede que aún no haya puesto su nombre: <b style={{ color: "var(--ink)" }}>escribe su correo exacto</b> o mándale tu enlace.</>}</div>
           ) : (
             <div>{found.map(p => {
               const on = following.includes(p.id);

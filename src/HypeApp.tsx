@@ -11,7 +11,7 @@ import { Lista, Listas } from "./screens/Listas";
 import { Compensa } from "./screens/Compensa";
 import { Noche, NocheCrear } from "./screens/Noche";
 import { Persona } from "./screens/Descubrir";
-import { Amigos, Match, Opiniones, Wrapped } from "./screens/Social";
+import { Amigos, Match, NamePrompt, Opiniones, Wrapped } from "./screens/Social";
 
 export const SCREENS: Record<Screen, () => JSX.Element | null> = {
   bienvenida: Bienvenida,
@@ -57,6 +57,7 @@ export function HypeApp({ framed }: { framed: boolean }) {
       </main>
       {!showcase && TAB_SCREENS.includes(screen) && <TabBar />}
       <Banner framed={framed} />
+      {!showcase && <NamePrompt />}
     </div>
   );
 }

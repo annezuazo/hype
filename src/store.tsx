@@ -402,6 +402,12 @@ function useHypeState(showcase: boolean) {
         else if (Object.keys(watched).length) db.from("watched").upsert(Object.values(watched).map(w => wRow(w, userId)), { onConflict: "user_id,media_type,tmdb_id" }).then();
       }
       setPublicNameState(pub?.name ?? null);
+      // El nombre que pusiste al crear la cuenta: lo guardamos para que tus amigos te encuentren
+      const metaName = (user?.user_metadata?.name as string | undefined)?.trim();
+      if (!pub && metaName && metaName.length >= 2) {
+        const hue = [...metaName].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+        db.from("public_profiles").upsert({ id: userId, name: metaName.slice(0, 30), hue }).then(({ error: pe }) => { if (!pe) setPublicNameState(metaName.slice(0, 30)); });
+      }
       if (pub && "avatar" in pub) setAvatarState(pub.avatar ?? null);
       setFollowing((fol ?? []).map((f: any) => f.followee));
       db.from("follows").select("follower, created_at").eq("followee", userId).then(async ({ data: fans }) => {
@@ -548,9 +554,9 @@ function useHypeState(showcase: boolean) {
     if (cloud && userId) cloud.from("profiles").upsert({ id: userId, platforms: ids, platform_names: names, updated_at: new Date().toISOString() }).then();
   }, [cloud, userId]);
 
-  const signUp = useCallback(async (email: string, password: string): Promise<AuthResult> => {
+  const signUp = useCallback(async (email: string, password: string, name?: string): Promise<AuthResult> => {
     if (!cloud) return { ok: false };
-    const { data, error } = await cloud.auth.signUp({ email, password, options: { emailRedirectTo: location.origin } });
+    const { data, error } = await cloud.auth.signUp({ email, password, options: { emailRedirectTo: location.origin, data: name?.trim() ? { name: name.trim().slice(0, 30) } : undefined } });
     if (error) return { ok: false, message: authError(error.message) };
     if (data.user && data.user.identities?.length === 0) return { ok: false, message: "Ya hay una cuenta con ese correo. Entra con ella." };
     if (!data.session) return { ok: true, needsConfirm: true };

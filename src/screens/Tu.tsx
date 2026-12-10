@@ -125,7 +125,8 @@ export function Tu() {
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           <Avatar name={name} hue={hueOf(name)} src={avatar} size={62} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ font: "800 20px var(--display)", letterSpacing: "-.03em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{account ? name : "Sin cuenta"}</div>
+            <div style={{ font: "800 20px var(--display)", letterSpacing: "-.03em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{account ? (publicName ?? "Sin nombre") : "Sin cuenta"}</div>
+            {account && !publicName && <button className="tap" onClick={() => go("perfil")} style={{ display: "block", marginTop: 4, font: "800 12.5px var(--sans)", color: "var(--fire-2)", textAlign: "left" }}>Ponte un nombre para que tus amigos te encuentren →</button>}
             <div className="muted" style={{ fontSize: 13, marginTop: 3 }}>{account ? (since ? `En HYPE desde ${MONTHS[since.getMonth()]} de ${since.getFullYear()}` : "En la nube") : "Todo se guarda en este móvil"}</div>
           </div>
           {account && <button className="tap" onClick={() => go("perfil")} style={{ minHeight: 40, padding: "0 14px", borderRadius: 999, border: "1px solid var(--line)", color: "var(--ink)", font: "800 12.5px var(--sans)" }}>Editar</button>}

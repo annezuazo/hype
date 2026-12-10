@@ -204,7 +204,10 @@ export function QueVemos() {
   // ─── Filtros: una sola pantalla ───────────────────────────────────────────
   return (
     <div className="screen">
-      <Header title="¿Qué vemos hoy?" right={<button className="tap" onClick={() => setSolo(false)} style={{ minHeight: 40, font: "800 13px var(--sans)", color: "var(--fire-2)" }}>¿Con quién?</button>} />
+      <header style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 20px 14px", flexShrink: 0 }}>
+        <button className="tap icon-btn" onClick={() => setSolo(false)} aria-label="Volver a elegir con quién lo ves" style={{ border: 0, marginLeft: -10 }}>{I.back}</button>
+        <h1 className="h1" style={{ flex: 1 }}>¿Qué vemos hoy?</h1>
+      </header>
       <DemoNote />
       <div className="scroll pad" style={{ paddingBottom: 14 }}>
         <div role="group" aria-label="Qué quieres ver" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", padding: 4, borderRadius: 999, background: "var(--card)", border: "1px solid var(--line)" }}>

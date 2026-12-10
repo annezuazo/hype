@@ -6,7 +6,7 @@ import type { Detail, Media, MediaType, Provider, RadarItem } from "../types";
 import { CATEGORIES } from "../genres";
 import { NO_FILTERS, RUNTIMES, YEARS, countFilters, runSearch, type Filters } from "../lib/filters";
 import { FiltersPanel } from "../screens/Home";
-import { PeopleRow } from "../screens/Descubrir";
+import { HypePeopleRow, PeopleRow } from "../screens/Descubrir";
 import { I, Poster, ProviderBadge } from "../components/ui";
 import { Avatar, GENRE_NAME } from "../screens/Social";
 import { PeoplePicker, PersonRow, usePeopleSearch, useFriends, type Person } from "../components/People";
@@ -86,7 +86,7 @@ export function DeskBuscar() {
         )}
       </div>
       {chips.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>{chips.map(c => <span key={c.label} className="chip on" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{c.label}{c.label !== "Mis plataformas" && <button className="tap" onClick={c.off} aria-label={`Quitar ${c.label}`} style={{ width: 14, height: 14, display: "grid" }}>{I.close}</button>}</span>)}</div>}
-      {q.trim() && <div className="d-people"><PeopleRow query={q} /></div>}
+      {q.trim() && <div className="d-people"><HypePeopleRow query={q} /><PeopleRow query={q} /></div>}
       <div className="d-row-head" style={{ padding: 0, marginTop: 26 }}>
         <h2>{q.trim() ? `Resultados para «${q.trim()}»` : n ? "Con tus filtros" : "Lo que más se está viendo"}</h2>
         {res && <span className="muted">{res.length}{mine ? " en tus plataformas" : ""}</span>}
@@ -502,7 +502,7 @@ export function DeskTu() {
         <aside className="d-side" style={{ position: "sticky", top: 96 }}>
           <div className="d-box" style={{ justifyItems: "center", textAlign: "center" }}>
             <Avatar name={name} hue={hueOf(name)} src={avatar} size={110} />
-            <div><div style={{ font: "800 24px var(--display)", letterSpacing: "-.03em" }}>{name}</div><div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{since ? `En HYPE desde ${since.toLocaleDateString("es-ES", { month: "long", year: "numeric" })}` : ""}</div></div>
+            <div><div style={{ font: "800 24px var(--display)", letterSpacing: "-.03em" }}>{publicName ?? "Sin nombre"}</div>{!publicName && <button className="tap d-link" onClick={() => go("perfil")} style={{ marginTop: 6 }}>Ponte un nombre para que te encuentren →</button>}<div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{since ? `En HYPE desde ${since.toLocaleDateString("es-ES", { month: "long", year: "numeric" })}` : ""}</div></div>
             <button className="tap d-btn ghost sm" onClick={() => go("perfil")}>Editar perfil</button>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, width: "100%" }}>
               {[[items.length, "Vistos"], [items.filter(w => w.rating).length, "Opiniones"], [following.length, "Amigos"]].map(([n, l]) => <div key={l} style={{ padding: "10px 6px", borderRadius: 14, background: "var(--raised)" }}><b style={{ display: "block", font: "900 20px var(--display)" }}>{n}</b><span className="muted" style={{ fontSize: 11.5 }}>{l}</span></div>)}
@@ -554,8 +554,8 @@ export function DeskTu() {
             <div className="d-two">
               <div className="d-box">
                 <h3 className="d-h3">Buscar gente</h3>
-                <div className="d-bigsearch sm"><span style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.search}</span><input value={q} onChange={e => setQ(e.target.value)} placeholder="Nombre de tu amigo…" aria-label="Buscar gente" /></div>
-                {q.trim().length >= 2 && (found === null ? <div className="skel" style={{ height: 100 }} /> : !found.length ? <p className="muted" style={{ margin: 0 }}>No hay nadie que se llame «{q.trim()}».</p> : found.map(p => {
+                <div className="d-bigsearch sm"><span style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.search}</span><input value={q} onChange={e => setQ(e.target.value)} placeholder="Nombre o correo de tu amigo…" aria-label="Buscar gente" /></div>
+                {q.trim().length >= 2 && (found === null ? <div className="skel" style={{ height: 100 }} /> : !found.length ? <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>{q.includes("@") ? "No hay ninguna cuenta con ese correo." : `No hay nadie que se llame «${q.trim()}». Si ya tiene cuenta, prueba con su correo exacto.`}</p> : found.map(p => {
                   const on = following.includes(p.id);
                   return <PersonRow key={p.id} p={p} right={<button className="tap" onClick={() => (on ? unfollow(p.id) : follow(p.id))} style={{ minHeight: 34, padding: "0 14px", borderRadius: 999, font: "800 12.5px var(--sans)", background: on ? "var(--raised)" : "var(--flame-deep)", color: "#fff" }}>{on ? "Siguiendo" : "Seguir"}</button>} />;
                 }))}

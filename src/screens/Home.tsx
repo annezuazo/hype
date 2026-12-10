@@ -1,7 +1,7 @@
 import { CATEGORIES, catFor } from "../genres";
 import { NO_FILTERS, RATINGS, RUNTIMES, YEARS, countFilters, runSearch, type Filters } from "../lib/filters";
 import { Sheet } from "../components/People";
-import { BecauseRows, PeopleRow } from "./Descubrir";
+import { BecauseRows, HypePeopleRow, PeopleRow } from "./Descubrir";
 import { TopHype } from "./Social";
 import { useEffect, useRef, useState } from "react";
 import { discover, trending } from "../api";
@@ -206,6 +206,7 @@ export function Buscar() {
       </form>
       <DemoNote />
       <div className="scroll" style={{ paddingBottom: 16 }} aria-live="polite">
+        {q.trim() && <HypePeopleRow query={q} />}
         {q.trim() && <PeopleRow query={q} />}
         <div className="label pad" style={{ marginBottom: 10 }}>
           {q.trim() ? (res ? `${res.length} resultado${res.length === 1 ? "" : "s"}${mine ? " en tus plataformas" : ""}` : "Buscando…") : n ? "Con tus filtros" : "Tendencias"}
@@ -219,7 +220,7 @@ export function Buscar() {
           </>
         ) : (
           <div className="pad muted" style={{ textAlign: "center", padding: "40px 30px", lineHeight: 1.5 }}>
-            {q.trim() ? <>No encontramos «{q}»{n ? " con estos filtros" : ""}.</> : "No hay nada con estos filtros."}
+            {q.trim() ? <>No hay series ni pelis con «{q}»{n ? " con estos filtros" : ""}.</> : "No hay nada con estos filtros."}
             {n > 0 && <><br /><button className="tap" onClick={() => setOpen(true)} style={{ marginTop: 12, minHeight: 40, font: "800 14px var(--sans)", color: "var(--fire-2)" }}>Cambiar filtros</button></>}
           </div>
         )}

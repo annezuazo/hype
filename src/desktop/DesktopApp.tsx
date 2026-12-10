@@ -9,7 +9,7 @@ import { Banner, I, Logo, ProviderBadge } from "../components/ui";
 import { SCREENS } from "../HypeApp";
 import { CATEGORIES, catByKey, catFor, catGenres } from "../genres";
 import { useFriends } from "../components/People";
-import { Avatar, OpinionesPreview, SeenCard, TopHype, useHypeScore } from "../screens/Social";
+import { Avatar, NamePrompt, OpinionesPreview, SeenCard, TopHype, useHypeScore } from "../screens/Social";
 import { AddToList, PlanButton } from "../screens/Listas";
 import { PorDondeVas } from "../screens/Capitulos";
 import { ProviderRow } from "../screens/Detalle";
@@ -160,9 +160,9 @@ function DeskQueVemos() {
     <div className="d-page d-pad" style={{ paddingTop: 100 }}>
       <div className="d-qv">
         <aside>
-          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <button className="tap d-round" onClick={() => setSolo(false)} aria-label="Volver a elegir con quién lo ves"><span style={{ width: 18, height: 18, display: "grid" }}>{I.back}</span></button>
             <h1 className="d-h1" style={{ fontSize: 30 }}>¿Qué vemos hoy?</h1>
-            <button className="tap d-link" onClick={() => setSolo(false)}>¿Con quién?</button>
           </div>
           <div className="d-seg">{([["tv", "Una serie"], ["movie", "Una peli"], ["any", "Sorpréndeme"]] as const).map(([k, l]) => <button key={k} className="tap" aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}</div>
           <h2 className="label">¿De qué humor estás?</h2>
@@ -365,6 +365,7 @@ export function DesktopApp() {
       {screen === "avisos" && <InboxPop onClose={back} />}
       {Small && <Modal onClose={back} width={screen === "noche" || screen === "noche-crear" ? 520 : 600}><main key={screen} style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}><Small /></main></Modal>}
       <div className="d-toasts"><Banner framed={false} /></div>
+      <NamePrompt />
     </div>
   );
 }

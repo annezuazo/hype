@@ -101,6 +101,7 @@ export function Cuenta() {
   const { back, signUp, signIn, resetPassword } = useHype();
   const [mode, setMode] = useState<"signup" | "login">("signup");
   const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [tried, setTried] = useState(false);
@@ -117,7 +118,7 @@ export function Cuenta() {
     setTried(true); setError(null); setInfo(null);
     if (!emailOk || !passOk || busy) return;
     setBusy(true);
-    const r = signup ? await signUp(email.trim(), password) : await signIn(email.trim(), password);
+    const r = signup ? await signUp(email.trim(), password, name) : await signIn(email.trim(), password);
     setBusy(false);
     if (!r.ok) setError(r.message ?? "Algo ha fallado.");
     else if (r.needsConfirm) { setInfo(`Te hemos enviado un correo a ${email.trim()}. Pulsa el enlace para confirmar tu cuenta y entrarás directamente.`); setPassword(""); }
@@ -146,6 +147,14 @@ export function Cuenta() {
         <h1 className="h1" style={{ fontSize: 32, marginTop: 22 }}>{signup ? "Crea tu cuenta" : "Hola de nuevo"}</h1>
         <p className="muted" style={{ fontSize: 14, margin: "10px 0 0" }}>{signup ? "Así tu radar te sigue a cualquier móvil y podemos avisarte cuando llegue algo." : "Entra y sigue donde lo dejaste."}</p>
         <form onSubmit={submit} noValidate style={{ display: "grid", gap: 14, marginTop: 26 }}>
+          {signup && (
+            <label>
+              <div className="label" style={{ marginBottom: 8 }}>Tu nombre</div>
+              <div style={field(false)}>
+                <input autoComplete="nickname" placeholder="Así te encontrarán tus amigos" value={name} maxLength={30} onChange={e => setName(e.target.value)} style={input} />
+              </div>
+            </label>
+          )}
           <label>
             <div className="label" style={{ marginBottom: 8 }}>Correo</div>
             <div style={field(tried && !emailOk)}>

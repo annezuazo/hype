@@ -11,10 +11,20 @@ export function usePeopleSearch(q: string) {
   const [res, setRes] = useState<Person[] | null>(null);
   const seq = useRef(0);
   useEffect(() => {
-    const query = q.trim().replace(/[%_,()]/g, "");
+    const raw = q.trim();
+    const query = raw.replace(/[%_,()]/g, "");
     if (!cloud || !user || query.length < 2) { setRes(null); return; }
     const n = ++seq.current;
     const t = setTimeout(async () => {
+      // Con un correo exacto le encontramos aunque aún no haya puesto su nombre
+      if (raw.includes("@")) {
+        const { data } = await cloud.rpc("find_user_by_email", { e: raw });
+        if (n === seq.current) setRes(((data as Person[]) ?? []).map(p => ({ ...p, avatar: p.avatar ?? null })));
+        return;
+      }
+      // Sin importar tildes ni mayúsculas (si está el SQL); si no, la búsqueda de siempre
+      const r = await cloud.rpc("search_people", { q: query });
+      if (!r.error) { if (n === seq.current) setRes((r.data as Person[]) ?? []); return; }
       const { data } = await cloud.from("public_profiles").select("*").ilike("name", `%${query}%`).neq("id", user.id).order("name").limit(20);
       if (n === seq.current) setRes((data as Person[]) ?? []);
     }, 280);
@@ -99,10 +109,10 @@ export function PeoplePicker({ title, exclude = [], multi, confirmLabel, onDone,
         {busy ? "Un momento…" : sel.length > 1 ? `${confirmLabel} (${sel.length})` : confirmLabel}
       </button>
     }>
-      <SearchBox value={q} onChange={setQ} placeholder="Buscar por nombre…" />
+      <SearchBox value={q} onChange={setQ} placeholder="Nombre o correo…" />
       <div className="label" style={{ margin: "16px 0 4px" }}>{q.trim().length >= 2 ? "En HYPE" : "Tus amigos"}</div>
       {list === null ? (q.trim().length >= 2 ? <div className="skel" style={{ height: 120 }} /> : <div className="skel" style={{ height: 120 }} />)
-        : !list.length ? <div className="muted" style={{ fontSize: 14, padding: "16px 0", lineHeight: 1.5 }}>{q.trim().length >= 2 ? `No hay nadie que se llame «${q.trim()}».` : emptyFriends ?? "Aún no sigues a nadie. Busca a tus amigos por su nombre."}</div>
+        : !list.length ? <div className="muted" style={{ fontSize: 14, padding: "16px 0", lineHeight: 1.5 }}>{q.trim().length >= 2 ? (q.includes("@") ? "No hay ninguna cuenta con ese correo." : `No hay nadie que se llame «${q.trim()}». Prueba con su correo exacto.`) : emptyFriends ?? "Aún no sigues a nadie. Busca a tus amigos por su nombre o su correo."}</div>
         : list.map(p => (
           <button key={p.id} className="tap" onClick={() => toggle(p)} aria-pressed={on(p)} style={{ display: "block", width: "100%", textAlign: "left", color: "var(--ink)" }}>
             <PersonRow p={p} right={
