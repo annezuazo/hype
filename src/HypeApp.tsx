@@ -9,6 +9,7 @@ import { Perfil, Tu, Vistos } from "./screens/Tu";
 import { Avisos, Calendario } from "./screens/Agenda";
 import { Lista, Listas } from "./screens/Listas";
 import { Compensa } from "./screens/Compensa";
+import { Noche, NocheCrear } from "./screens/Noche";
 import { Amigos, Match, Opiniones, Wrapped } from "./screens/Social";
 
 const SCREENS: Record<Screen, () => JSX.Element | null> = {
@@ -28,6 +29,8 @@ const SCREENS: Record<Screen, () => JSX.Element | null> = {
   listas: Listas,
   lista: Lista,
   compensa: Compensa,
+  "noche-crear": NocheCrear,
+  noche: Noche,
   opiniones: Opiniones,
   wrapped: Wrapped,
   match: Match,

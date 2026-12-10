@@ -73,6 +73,11 @@ function useHypeState(showcase: boolean) {
     });
   }, [setInbox]);
   const markInboxRead = useCallback(() => setInbox(p => p.map(x => (x.read ? x : { ...x, read: true }))), [setInbox]);
+  /** Apuntar como vista solo en este móvil (el servidor ya la ha guardado en tu cuenta) */
+  const seenLocal = useCallback((it: { id: number; type: MediaType; title: string; year?: string; poster?: string | null; minutes?: number; genres?: number[] }) => {
+    setWatched(p => (p[keyOf(it)] ? p : { ...p, [keyOf(it)]: { id: it.id, type: it.type, title: it.title, year: it.year, poster: it.poster, minutes: it.minutes ?? 0, genres: it.genres ?? [], reactions: [], spoiler: false, at: Date.now() } }));
+  }, [setWatched]);
+
   /** Lo que pagas al mes por cada plataforma (lo pones tú) */
   const [prices, setPrices] = usePersistent<Record<number, number>>("prices", {}, ns);
   /** Buscar: solo lo que está en tus plataformas */
@@ -92,7 +97,8 @@ function useHypeState(showcase: boolean) {
   const [authReady, setAuthReady] = useState(!cloud);
   const [synced, setSynced] = useState(false);
   const bootWithSession = useRef(false);
-  const pendingRadar = useRef<false | true | "radar" | "avisos">(false);
+  const pendingRadar = useRef<false | true | "radar" | "avisos" | "noche">(false);
+  const [nightId, setNightId] = useState<string | null>(null);
 
   // Navegación
   const [screen, setScreen] = useState<Screen>(showcase || (!cloud && onboarded) ? "inicio" : "bienvenida");
@@ -230,6 +236,31 @@ function useHypeState(showcase: boolean) {
     addInbox(items);
   }, [cloud, userId, addInbox]);
 
+  const refreshNights = useCallback(async () => {
+    if (!cloud || !userId) return;
+    const since = new Date(Date.now() - 3 * 864e5).toISOString();
+    const { data, error } = await cloud.from("nights").select("id,owner,members,status,chosen,chosen_at,created_at").gte("created_at", since).order("created_at", { ascending: false }).limit(20);
+    if (error || !data?.length) return;
+    const owners = [...new Set(data.map((n: any) => n.owner))];
+    const { data: ps } = await cloud.from("public_profiles").select("*").in("id", owners);
+    const P = new Map((ps ?? []).map((p: any) => [p.id, p]));
+    const items: InboxItem[] = [];
+    for (const n of data as any[]) {
+      const p = P.get(n.owner);
+      const who = { id: n.owner, name: n.owner === userId ? "Tú" : p?.name ?? "Alguien", hue: p?.hue ?? 20, avatar: p?.avatar ?? null };
+      if (n.owner !== userId && Date.now() - Date.parse(n.created_at) < 14 * 3600e3)
+        items.push({ id: `noche-${n.id}`, kind: "noche", at: Date.parse(n.created_at), title: `${who.name} te invita a elegir qué ver`, text: `Esta noche, en grupo (${n.members.length} personas). Desliza y mira en cuál coincidís.`, nightId: n.id, who });
+      if (n.status === "elegida" && n.chosen) {
+        const c = n.chosen;
+        seenLocal({ id: c.id, type: c.type, title: c.title, year: c.year, poster: c.poster, minutes: c.minutes, genres: c.genres });
+        const at = Date.parse(n.chosen_at ?? n.created_at);
+        if (Date.now() - at > 8 * 3600e3)
+          items.push({ id: `valorar-${n.id}`, kind: "valorar", at: at + 8 * 3600e3, title: `¿Qué os pareció «${c.title}»?`, text: `La visteis en grupo (${n.members.length} personas). Ponle tu nota.`, media: { id: c.id, type: c.type, title: c.title, poster: c.poster }, poster: c.poster });
+      }
+    }
+    addInbox(items);
+  }, [cloud, userId, addInbox, seenLocal]);
+
   const proposePlan = useCallback(async (m: { id: number; type: MediaType; title: string; poster?: string | null }, to: string[]) => {
     if (!cloud || !userId || !to.length) return false;
     const { data, error } = await cloud.from("plans").insert(to.map(t => ({ to_user: t, tmdb_id: m.id, media_type: m.type, title: m.title, poster: m.poster ?? null }))).select("id");
@@ -249,11 +280,11 @@ function useHypeState(showcase: boolean) {
 
   useEffect(() => {
     if (!userId) return;
-    refreshPlans();
-    const onVis = () => { if (document.visibilityState === "visible") refreshPlans(); };
+    refreshPlans(); refreshNights();
+    const onVis = () => { if (document.visibilityState === "visible") { refreshPlans(); refreshNights(); } };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [userId, refreshPlans]);
+  }, [userId, refreshPlans, refreshNights]);
 
   /** Entrar en la lista del enlace de invitación (?lista=…) */
   const joinPending = useRef<() => void>(() => {});
@@ -300,12 +331,16 @@ function useHypeState(showcase: boolean) {
     if (showcase) return;
     const target = (u: string) => new URL(u, location.origin).searchParams.get("ir");
     const t0 = target(location.href);
+    const id0 = new URL(location.href).searchParams.get("id");
+    if (t0 === "noche" && id0) { setNightId(id0); history.replaceState(null, "", "/"); pendingRadar.current = "noche"; }
     if (t0 === "radar" || t0 === "avisos") { history.replaceState(null, "", "/"); pendingRadar.current = t0; }
     const onMsg = (e: MessageEvent) => {
       if (e.data?.type !== "hype-open") return;
       const t = target(e.data.url);
       if (t === "radar") tab("radar");
       if (t === "avisos") { setStack(["inicio"]); setScreen("avisos"); }
+      const nid = new URL(e.data.url, location.origin).searchParams.get("id");
+      if (t === "noche" && nid) { setNightId(nid); setStack(["inicio"]); setScreen("noche"); }
     };
     navigator.serviceWorker?.addEventListener("message", onMsg);
     return () => navigator.serviceWorker?.removeEventListener("message", onMsg);
@@ -375,7 +410,9 @@ function useHypeState(showcase: boolean) {
       if (!isNew && pendingRadar.current) {
         const t = pendingRadar.current;
         pendingRadar.current = false;
-        if (t === "avisos") { setStack(["inicio"]); setScreen("avisos"); } else { setStack([]); setScreen("radar"); }
+        if (t === "avisos") { setStack(["inicio"]); setScreen("avisos"); }
+        else if (t === "noche") { setStack(["inicio"]); setScreen("noche"); }
+        else { setStack([]); setScreen("radar"); }
       }
       if (!isNew) joinPending.current();
       bootWithSession.current = false;
@@ -532,7 +569,7 @@ function useHypeState(showcase: boolean) {
     screen, go, tab, back, open, current,
     onboarded, finishOnboarding, resetAll, saveProfile,
     watched, markWatched, unmarkWatched, saveOpinion, removeOpinion, publicName, setPublicName, avatar, progress, setProgress,
-    inbox, addInbox, markInboxRead, listId, setListId, refreshPlans, proposePlan, answerPlan, prices, setPrices, onlyMine, setOnlyMine, following, follow, unfollow, deleteAccount,
+    inbox, addInbox, markInboxRead, listId, setListId, refreshPlans, refreshNights, proposePlan, answerPlan, nightId, setNightId, seenLocal, prices, setPrices, onlyMine, setOnlyMine, following, follow, unfollow, deleteAccount,
     isCloud: !!cloud, user, authReady, synced, signUp, signIn, resetPassword, accessToken, cloud,
     myPlatforms, setMyPlatforms, platformNames, setPlatformNames,
     radar, inRadar, addToRadar, removeFromRadar, checkRadar, avail,

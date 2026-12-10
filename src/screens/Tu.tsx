@@ -97,12 +97,14 @@ export function Tu() {
     notify(r.ok ? { title: "Correo enviado", text: `Mira tu correo ${user.email} para cambiarla.` } : { title: "No se ha podido enviar el correo" });
   };
   const invite = async () => {
-    const text = "Te invito a HYPE: guardas las series y pelis que te dan hype y te avisa cuando llegan a tus plataformas.";
+    const url = user ? `${location.origin}/app?amigo=${user.id}` : location.origin;
+    const text = `${publicName ?? "Te"} te invita a HYPE: guardas las series y pelis que te dan hype y te avisa cuando llegan a tus plataformas. Abre el enlace y nos seguimos.`;
     try {
-      if (navigator.share) await navigator.share({ title: "HYPE", text, url: location.origin });
-      else { await navigator.clipboard.writeText(`${text} ${location.origin}`); notify({ title: "Enlace copiado" }); }
+      if (navigator.share) await navigator.share({ title: "HYPE", text, url });
+      else { await navigator.clipboard.writeText(`${text} ${url}`); notify({ title: "Enlace copiado" }); }
     } catch { /* cancelado */ }
   };
+
 
   const account = isCloud && !!user;
   const stat = (n: number, label: string, onClick: () => void) => (

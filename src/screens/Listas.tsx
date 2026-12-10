@@ -132,7 +132,7 @@ export function Listas() {
 // ─── Una lista ──────────────────────────────────────────────────────────────
 
 export function Lista() {
-  const { cloud, user, listId, open, notify, back, myPlatforms, go } = useHype();
+  const { cloud, user, listId, open, notify, back, myPlatforms, go, seenLocal } = useHype();
   const [list, setList] = useState<{ id: string; name: string; owner: string } | null>(null);
   const [items, setItems] = useState<Item[] | null>(null);
   const [members, setMembers] = useState<string[]>([]);
@@ -176,8 +176,15 @@ export function Lista() {
   const mine = list.owner === user.id;
 
   const toggleSeen = async (it: Item) => {
-    setItems(xs => xs!.map(x => (x.id === it.id ? { ...x, watched: !x.watched } : x)));
-    await cloud.from("list_items").update({ watched: !it.watched }).eq("id", it.id);
+    const yes = !it.watched;
+    setItems(xs => xs!.map(x => (x.id === it.id ? { ...x, watched: yes } : x)));
+    // La marca a todos los de la lista y se apunta en «Lo que has visto» de cada uno
+    const { error } = await cloud.rpc("list_item_seen", { i: it.id, yes });
+    if (error) { await cloud.from("list_items").update({ watched: yes }).eq("id", it.id); return; }
+    if (yes) {
+      seenLocal({ id: it.tmdb_id, type: it.media_type, title: it.title, year: it.year ?? undefined, poster: it.poster, minutes: it.media_type === "movie" ? 110 : 360 });
+      notify({ title: members.length > 1 ? (members.length === 2 ? "Vista por los dos" : `Vista por los ${members.length}`) : "Vista", text: members.length > 1 ? "Apuntada en «Lo que has visto» de todos los de la lista." : "Apuntada en «Lo que has visto»." });
+    }
   };
   const remove = async (it: Item) => {
     setItems(xs => xs!.filter(x => x.id !== it.id));

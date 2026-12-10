@@ -6,6 +6,7 @@ import { shuffle } from "../util";
 import { CATEGORIES, catByKey, catFor, catGenres } from "../genres";
 import { DemoNote, Header, I, Poster, ProviderBadge } from "../components/ui";
 import { radarStatus } from "./Home";
+import { NocheEntrada } from "./Noche";
 
 // ─── ¿Qué vemos? ────────────────────────────────────────────────────────────
 
@@ -163,6 +164,7 @@ export function QueVemos() {
       <Header title="¿Qué vemos hoy?" />
       <DemoNote />
       <div className="scroll pad" style={{ paddingBottom: 14 }}>
+        <NocheEntrada />
         <div role="group" aria-label="Qué quieres ver" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", padding: 4, borderRadius: 999, background: "var(--card)", border: "1px solid var(--line)" }}>
           {([["tv", "Una serie"], ["movie", "Una peli"], ["any", "Sorpréndeme"]] as [Kind, string][]).map(([k, l]) => (
             <button key={k} className="tap" aria-pressed={kind === k} onClick={() => { setKind(k); if (k !== "any") setCats(cs => cs.filter(c => { const x = catByKey(c); return x && catGenres(x, k); })); }}

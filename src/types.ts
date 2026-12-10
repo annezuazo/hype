@@ -46,7 +46,7 @@ export interface Episode { n: number; name: string; runtime?: number; air?: stri
 
 export interface InboxItem {
   id: string;
-  kind: "llega" | "capitulo" | "estreno" | "seguidor" | "lista" | "plan" | "respuesta";
+  kind: "llega" | "capitulo" | "estreno" | "seguidor" | "lista" | "plan" | "respuesta" | "noche" | "valorar";
   title: string;
   text: string;
   at: number;
@@ -56,6 +56,7 @@ export interface InboxItem {
   provider?: Provider;
   /** «¿La vemos juntos?» */
   planId?: number;
+  nightId?: string;
   answer?: "si" | "no";
   listId?: string | null;
   who?: { id: string; name: string; hue: number; avatar?: string | null };
@@ -74,7 +75,7 @@ export interface RadarItem {
 }
 
 export type Screen = "bienvenida" | "cuenta" | "plataformas" | "inicio" | "buscar" | "detalle" | "quevemos" | "radar" | "ajustes"
-  | "opiniones" | "wrapped" | "match" | "amigos" | "vistos" | "perfil" | "calendario" | "avisos" | "listas" | "lista" | "compensa";
+  | "opiniones" | "wrapped" | "match" | "amigos" | "vistos" | "perfil" | "calendario" | "avisos" | "listas" | "lista" | "compensa" | "noche-crear" | "noche";
 
 /** Algo que has visto (y, si le pones nota, tu opinión pública) */
 export interface WatchedItem {

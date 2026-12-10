@@ -94,10 +94,10 @@ const ago = (t: number) => {
 };
 
 export function Avisos() {
-  const { inbox, markInboxRead, open, go, refreshPlans, answerPlan, setListId, notify } = useHype();
+  const { inbox, markInboxRead, open, go, refreshPlans, refreshNights, answerPlan, setListId, setNightId, notify } = useHype();
   const [seen] = useState(() => new Set(inbox.filter(x => x.read).map(x => x.id)));
   const [busy, setBusy] = useState<number | null>(null);
-  useEffect(() => { refreshPlans(); }, [refreshPlans]);
+  useEffect(() => { refreshPlans(); refreshNights(); }, [refreshPlans, refreshNights]);
   useEffect(() => () => markInboxRead(), [markInboxRead]);
   const toList = (id?: string | null) => { if (id) { setListId(id); go("lista"); } };
   const reply = async (n: InboxItem, yes: boolean) => {
@@ -122,6 +122,8 @@ export function Avisos() {
         ? <button className="tap" onClick={() => toList(n.listId)} style={btn(false)}>Te apuntaste · Ver la lista</button>
         : <span className="muted" style={{ display: "block", marginTop: 8, font: "700 12px var(--sans)" }}>Dijiste «otro día»</span>;
     }
+    if (n.kind === "noche" && n.nightId) return <button className="tap" onClick={() => { setNightId(n.nightId!); go("noche"); }} style={btn(true)}>Entrar a votar</button>;
+    if (n.kind === "valorar" && n.media) return <button className="tap" onClick={() => open({ ...n.media! })} style={btn(true)}>Ponerle nota</button>;
     if (n.kind === "respuesta") return n.listId ? <button className="tap" onClick={() => toList(n.listId)} style={btn(false)}>Ver la lista</button> : null;
     if (n.kind === "llega" && n.provider && n.media) {
       const href = providerLink(n.provider, n.media.title);
