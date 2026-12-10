@@ -165,3 +165,5 @@ input, button { font: inherit; color: inherit; }
 .hero-video { position: absolute; inset: 0; overflow: hidden; pointer-events: none; animation: hero-video 1.2s 1.4s ease both; }
 .hero-video iframe { position: absolute; top: 50%; left: 50%; width: 190%; aspect-ratio: 16 / 9; transform: translate(-50%, -50%); border: 0; opacity: .75; }
 @keyframes hero-video { from { opacity: 0; } }
+.sheet-in { animation: sheet-in .35s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes sheet-in { from { transform: translateY(100%); } }

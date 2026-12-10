@@ -20,7 +20,12 @@ export const I = {
   star: sv(<path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6l-5.1 2.7 1-5.7-4.1-4 5.7-.8z" />),
   plus: sv(<path d="M12 5v14M5 12h14" />),
   arrow: sv(<><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>),
-  shuffle: sv(<><path d="M4 7h3.5c4 0 5 10 9 10H20" /><path d="M4 17h3.5c1.6 0 2.6-1.6 3.5-3.4M20 7h-3.5c-1.7 0-2.8 1.5-3.6 3.3" /><path d="M17 4l3 3-3 3M17 14l3 3-3 3" /></>),
+  bell: sv(<><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></>),
+  calendar: sv(<><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M9 3v4M15 3v4" /></>),
+  list: sv(<><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" fill="currentColor" /><circle cx="4.5" cy="12" r="1" fill="currentColor" /><circle cx="4.5" cy="18" r="1" fill="currentColor" /></>),
+  euro: sv(<><path d="M18 6.5A7 7 0 1 0 18 17.5" /><path d="M4 10.5h9M4 13.5h9" /></>),
+  share: sv(<><path d="M12 15V4" /><path d="M8 8l4-4 4 4" /><path d="M5 13v6h14v-6" /></>),
+    shuffle: sv(<><path d="M4 7h3.5c4 0 5 10 9 10H20" /><path d="M4 17h3.5c1.6 0 2.6-1.6 3.5-3.4M20 7h-3.5c-1.7 0-2.8 1.5-3.6 3.3" /><path d="M17 4l3 3-3 3M17 14l3 3-3 3" /></>),
 };
 
 // ─── Logo ───────────────────────────────────────────────────────────────────

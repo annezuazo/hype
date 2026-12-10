@@ -85,6 +85,10 @@ export function demoResponse(path: string, params: Record<string, string | numbe
     return {
       ...raw(f), genres: f.genres.map(g => ({ id: g, name: GENRES[g] ?? "" })), runtime: f.runtime, number_of_seasons: f.seasons,
       credits: { cast: f.cast.map(name => ({ name })) }, "watch/providers": { results: providers(f) },
+      ...(f.t === "tv" && f.id % 4 === 1 ? {
+        next_episode_to_air: { season_number: f.seasons, episode_number: 3, air_date: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10), name: "Pleamar" },
+        last_episode_to_air: { season_number: f.seasons, episode_number: 2, air_date: new Date(Date.now() - 864e5).toISOString().slice(0, 10), name: "Bajamar" },
+      } : {}),
       videos: { results: [{ site: "YouTube", type: "Trailer", key: "aqz-KE-bpKQ", iso_639_1: "es", official: true }] },
       seasons: f.seasons ? Array.from({ length: f.seasons }, (_, i) => ({ season_number: i + 1, episode_count: 8, air_date: `${Number(f.year) - f.seasons! + 1 + i}-01-10` })) : undefined,
     };

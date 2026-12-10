@@ -6,6 +6,9 @@ import { Buscar, Inicio } from "./screens/Home";
 import { Detalle } from "./screens/Detalle";
 import { QueVemos, Radar } from "./screens/More";
 import { Perfil, Tu, Vistos } from "./screens/Tu";
+import { Avisos, Calendario } from "./screens/Agenda";
+import { Lista, Listas } from "./screens/Listas";
+import { Compensa } from "./screens/Compensa";
 import { Amigos, Match, Opiniones, Wrapped } from "./screens/Social";
 
 const SCREENS: Record<Screen, () => JSX.Element | null> = {
@@ -20,6 +23,11 @@ const SCREENS: Record<Screen, () => JSX.Element | null> = {
   ajustes: Tu,
   vistos: Vistos,
   perfil: Perfil,
+  calendario: Calendario,
+  avisos: Avisos,
+  listas: Listas,
+  lista: Lista,
+  compensa: Compensa,
   opiniones: Opiniones,
   wrapped: Wrapped,
   match: Match,

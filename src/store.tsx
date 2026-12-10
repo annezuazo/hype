@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import type { Detail, Media, MediaType, Provider, RadarItem, Screen, WatchedItem } from "./types";
+import type { Detail, InboxItem, Media, MediaType, Provider, RadarItem, Screen, WatchedItem } from "./types";
 import type { User } from "@supabase/supabase-js";
 import { isDemo, onDemoChange, whereToWatch } from "./api";
 import { authError, cloud as cloudClient } from "./lib/supabase";
@@ -55,6 +55,25 @@ function useHypeState(showcase: boolean) {
   const [watched, setWatched] = usePersistent<Record<string, WatchedItem>>("watched", {}, ns);
   const [publicName, setPublicNameState] = useState<string | null>(null);
   const [avatar, setAvatarState] = usePersistent<string | null>("avatar", null, ns);
+  /** Buzón de avisos dentro de la app */
+  const [inbox, setInbox] = usePersistent<InboxItem[]>("inbox", [], ns);
+  const addInbox = useCallback((items: InboxItem[]) => {
+    if (!items.length) return;
+    setInbox(p => {
+      const have = new Set(p.map(x => x.id));
+      const fresh = items.filter(x => !have.has(x.id));
+      return fresh.length ? [...fresh, ...p].sort((a, b) => b.at - a.at).slice(0, 80) : p;
+    });
+  }, [setInbox]);
+  const markInboxRead = useCallback(() => setInbox(p => p.map(x => (x.read ? x : { ...x, read: true }))), [setInbox]);
+  /** Lo que pagas al mes por cada plataforma (lo pones tú) */
+  const [prices, setPrices] = usePersistent<Record<number, number>>("prices", {}, ns);
+  /** Buscar: solo lo que está en tus plataformas */
+  const [onlyMine, setOnlyMine] = usePersistent("only-mine", false, ns);
+  /** Lista abierta y enlace de invitación pendiente (?lista=…) */
+  const [listId, setListId] = useState<string | null>(null);
+  const pendingList = useRef<string | null>((() => { try { return new URL(location.href).searchParams.get("lista"); } catch { return null; } })());
+  const [knownFollowers, setKnownFollowers] = usePersistent<string[] | null>("followers", null, ns);
   /** Por dónde vas en cada serie: temporada y último capítulo visto */
   const [progress, setProgressState] = usePersistent<Record<number, { s: number; e: number }>>("progress", {}, ns);
   const [following, setFollowing] = useState<string[]>([]);
@@ -152,6 +171,11 @@ function useHypeState(showcase: boolean) {
       const db = cloud;
       for (const n of next) db.from("radar").update({ seen: n.seen, checked_at: new Date().toISOString() }).eq("user_id", userId).eq("media_type", n.type).eq("tmdb_id", n.id).then();
     }
+    addInbox(arrivals.map(a => ({
+      id: `llega-${keyOf(a.item)}-${a.prov.id}`, kind: "llega" as const, at: Date.now(),
+      title: `¡Ya está! ${a.item.title}`, text: `Acaba de llegar a ${a.prov.name}.`,
+      poster: a.item.poster, provider: a.prov, media: { id: a.item.id, type: a.item.type, title: a.item.title, poster: a.item.poster },
+    })));
     if (arrivals.length) {
       const first = arrivals[0];
       notify({
@@ -163,7 +187,21 @@ function useHypeState(showcase: boolean) {
         ms: 7000,
       });
     }
-  }, [radar, myPlatforms, setRadar, notify, tab, cloud, userId]);
+  }, [radar, myPlatforms, setRadar, notify, tab, cloud, userId, addInbox]);
+
+  /** Entrar en la lista del enlace de invitación (?lista=…) */
+  const joinPending = useRef<() => void>(() => {});
+  joinPending.current = async () => {
+    const id = pendingList.current;
+    if (!cloud || !userId || !id || !/^[0-9a-f-]{36}$/i.test(id)) return;
+    pendingList.current = null;
+    try { history.replaceState(null, "", location.pathname); } catch { /* nada */ }
+    const { data: name, error: je } = await cloud.rpc("join_list", { l: id });
+    if (!je && name) {
+      setListId(id); setStack(["inicio"]); setScreen("lista");
+      notify({ title: "Te has unido a la lista", text: `«${name}». Ya podéis añadir cosas entre todos.` });
+    } else notify({ title: "No hemos encontrado esa lista", text: "Puede que la hayan borrado." });
+  };
 
   // ─── Sesión ───────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -214,6 +252,19 @@ function useHypeState(showcase: boolean) {
       setPublicNameState(pub?.name ?? null);
       if (pub && "avatar" in pub) setAvatarState(pub.avatar ?? null);
       setFollowing((fol ?? []).map((f: any) => f.followee));
+      db.from("follows").select("follower, created_at").eq("followee", userId).then(async ({ data: fans }) => {
+        if (!fans) return;
+        const ids = fans.map((f: any) => f.follower as string);
+        if (knownFollowers === null) { setKnownFollowers(ids); return; }
+        const nuevos = fans.filter((f: any) => !knownFollowers.includes(f.follower));
+        setKnownFollowers(ids);
+        if (!nuevos.length) return;
+        const { data: ps } = await db.from("public_profiles").select("id,name").in("id", nuevos.map((f: any) => f.follower));
+        addInbox(nuevos.map((f: any) => ({
+          id: `fan-${f.follower}`, kind: "seguidor" as const, at: Date.parse(f.created_at) || Date.now(),
+          title: `${(ps ?? []).find((p: any) => p.id === f.follower)?.name ?? "Alguien"} ahora te sigue`, text: "Mira qué le gusta y síguele tú también.",
+        })));
+      });
       if (cancelled) return;
       if (e1 || e2) {
         notify({ title: "Sin conexión", text: "No hemos podido cargar tus datos. Revisa la conexión." });
@@ -238,6 +289,7 @@ function useHypeState(showcase: boolean) {
         setScreen(isNew ? "plataformas" : "inicio");
       }
       if (!isNew && pendingRadar.current) { pendingRadar.current = false; setStack([]); setScreen("radar"); }
+      if (!isNew) joinPending.current();
       bootWithSession.current = false;
     })();
     return () => { cancelled = true; };
@@ -329,7 +381,7 @@ function useHypeState(showcase: boolean) {
     if (!r || !r.ok) return false;
     try { Object.keys(localStorage).filter(k => k.startsWith("hype:")).forEach(k => localStorage.removeItem(k)); } catch { /* nada */ }
     await cloud.auth.signOut().catch(() => {});
-    setRadar([]); setWatched({}); setMyPlatforms([]); setPlatformNames({}); setOnboarded(false); setPublicNameState(null); setFollowing([]); setAvatarState(null); setProgressState({});
+    setRadar([]); setWatched({}); setMyPlatforms([]); setPlatformNames({}); setOnboarded(false); setPublicNameState(null); setFollowing([]); setAvatarState(null); setProgressState({}); setInbox([]); setKnownFollowers(null);
     setStack([]); setScreen("bienvenida");
     return true;
   }, [cloud, setRadar, setWatched, setMyPlatforms, setPlatformNames, setOnboarded]);
@@ -368,6 +420,7 @@ function useHypeState(showcase: boolean) {
     setOnboarded(true);
     saveProfile(ids, { ...platformNames, ...names });
     tab("inicio");
+    setTimeout(() => joinPending.current(), 300);
   }, [setMyPlatforms, setPlatformNames, setOnboarded, tab, saveProfile, platformNames]);
 
   const resetAll = useCallback(async () => {
@@ -377,6 +430,8 @@ function useHypeState(showcase: boolean) {
     setPublicNameState(null);
     setAvatarState(null);
     setProgressState({});
+    setInbox([]);
+    setKnownFollowers(null);
     setFollowing([]);
     setMyPlatforms([]);
     setPlatformNames({});
@@ -388,7 +443,8 @@ function useHypeState(showcase: boolean) {
   return {
     screen, go, tab, back, open, current,
     onboarded, finishOnboarding, resetAll, saveProfile,
-    watched, markWatched, unmarkWatched, saveOpinion, removeOpinion, publicName, setPublicName, avatar, progress, setProgress, following, follow, unfollow, deleteAccount,
+    watched, markWatched, unmarkWatched, saveOpinion, removeOpinion, publicName, setPublicName, avatar, progress, setProgress,
+    inbox, addInbox, markInboxRead, listId, setListId, prices, setPrices, onlyMine, setOnlyMine, following, follow, unfollow, deleteAccount,
     isCloud: !!cloud, user, authReady, synced, signUp, signIn, resetPassword, accessToken, cloud,
     myPlatforms, setMyPlatforms, platformNames, setPlatformNames,
     radar, inRadar, addToRadar, removeFromRadar, checkRadar, avail,

@@ -126,7 +126,9 @@ export async function details(type: MediaType, id: number): Promise<Detail> {
     status: d.status,
     trailer,
     seasonList: type === "tv" ? (d.seasons ?? []).filter((x: any) => x.season_number > 0 && x.episode_count > 0).map((x: any) => ({ n: x.season_number, episodes: x.episode_count, air: x.air_date ?? undefined })) : undefined,
-    nextEpisode: d.next_episode_to_air ? { s: d.next_episode_to_air.season_number, e: d.next_episode_to_air.episode_number, air: d.next_episode_to_air.air_date } : undefined,
+    nextEpisode: d.next_episode_to_air ? { s: d.next_episode_to_air.season_number, e: d.next_episode_to_air.episode_number, air: d.next_episode_to_air.air_date, name: d.next_episode_to_air.name } : undefined,
+    lastEpisode: d.last_episode_to_air ? { s: d.last_episode_to_air.season_number, e: d.last_episode_to_air.episode_number, air: d.last_episode_to_air.air_date, name: d.last_episode_to_air.name } : undefined,
+    release: type === "movie" ? d.release_date || undefined : undefined,
     cast: (d.credits?.cast ?? []).slice(0, 6).map((c: any) => c.name),
     where: toWhere(d["watch/providers"]?.results),
   };
@@ -167,6 +169,27 @@ export async function discover(opts: { type: MediaType; genres?: number[]; maxRu
     page: opts.page ?? 1,
   });
   return (d.results ?? []).map((r: any) => toMedia(r, opts.type)).filter(Boolean) as Media[];
+}
+
+const ymd = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+/** Próximos estrenos: series que empiezan y pelis que llegan a plataformas en España (60 días) */
+export async function upcoming(providers: number[]): Promise<(Media & { date: string })[]> {
+  const from = ymd(Date.now()), to = ymd(Date.now() + 60 * 864e5);
+  const prov = providers.length ? providers.join("|") : undefined;
+  const [tv, mv] = await Promise.all([
+    tmdb("discover/tv", { "first_air_date.gte": from, "first_air_date.lte": to, sort_by: "popularity.desc", with_watch_providers: prov, watch_region: REGION, "vote_count.gte": undefined }),
+    tmdb("discover/movie", { "release_date.gte": from, "release_date.lte": to, region: REGION, with_release_type: "4|6", sort_by: "popularity.desc", with_watch_providers: prov, watch_region: REGION }),
+  ]);
+  const out: (Media & { date: string })[] = [];
+  for (const r of tv.results ?? []) { const m = toMedia(r, "tv"); if (m && r.first_air_date) out.push({ ...m, date: r.first_air_date }); }
+  for (const r of mv.results ?? []) { const m = toMedia(r, "movie"); if (m && r.release_date) out.push({ ...m, date: r.release_date }); }
+  return out;
+}
+
+/** ¿Está en alguna de estas plataformas? (para el filtro de Buscar) */
+export async function onPlatforms(m: { id: number; type: MediaType }, mine: number[]): Promise<boolean> {
+  try { return (await whereToWatch(m.type, m.id)).stream.some(p => mine.includes(p.id)); } catch { return false; }
 }
 
 // ─── Ir a la plataforma ─────────────────────────────────────────────────────

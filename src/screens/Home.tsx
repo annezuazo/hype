@@ -1,10 +1,11 @@
 import { CATEGORIES, catGenres, type Category } from "../genres";
 import { TopHype } from "./Social";
 import { useEffect, useRef, useState } from "react";
-import { discover, search, trending } from "../api";
+import { discover, onPlatforms, search, trending } from "../api";
 import { keyOf, useHype } from "../store";
 import type { Media, MediaType, Provider, RadarItem } from "../types";
 import { shuffle } from "../util";
+import { agendaInbox, myAgenda, today } from "../lib/agenda";
 import { DemoNote, Header, I, Logo, MediaCard, Poster, Section, SkelRow } from "../components/ui";
 
 /** Estado de un título del radar según dónde está y qué plataformas tienes */
@@ -17,7 +18,8 @@ export function radarStatus(item: RadarItem, stream: Provider[] | undefined, min
 }
 
 export function Inicio() {
-  const { go, radar, avail, myPlatforms, checkRadar, open, showcase } = useHype();
+  const { go, radar, avail, myPlatforms, checkRadar, open, showcase, inbox, addInbox, progress, watched } = useHype();
+  const unread = inbox.filter(x => !x.read).length;
   const [trend, setTrend] = useState<Media[] | null>(null);
   const [mine, setMine] = useState<Media[] | null>(null);
   const [movies, setMovies] = useState<Media[] | null>(null);
@@ -35,6 +37,17 @@ export function Inicio() {
         .catch(() => setMine([]));
     }
     const t = setTimeout(checkRadar, 1200);
+    // Una vez al día: capítulos nuevos y estrenos de mañana → al buzón
+    if (!showcase) {
+      let last = "";
+      try { last = localStorage.getItem("hype:agenda-dia") ?? ""; } catch { /* nada */ }
+      if (last !== today()) {
+        setTimeout(() => myAgenda(radar, progress, watched).then(items => {
+          addInbox(agendaInbox(items, progress));
+          try { localStorage.setItem("hype:agenda-dia", today()); } catch { /* nada */ }
+        }).catch(() => {}), 2500);
+      }
+    }
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -42,7 +55,15 @@ export function Inicio() {
     <div className="screen">
       <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 20px 14px", flexShrink: 0 }}>
         <Logo size={26} />
-        {!showcase && <button className="tap icon-btn" onClick={() => go("buscar")} aria-label="Buscar">{I.search}</button>}
+        {!showcase && (
+          <div style={{ display: "flex", gap: 8 }}>
+            <button className="tap icon-btn" onClick={() => go("calendario")} aria-label="Calendario de estrenos">{I.calendar}</button>
+            <button className="tap icon-btn" onClick={() => go("avisos")} aria-label={unread ? `Avisos, ${unread} sin leer` : "Avisos"} style={{ position: "relative" }}>
+              {I.bell}
+              {unread > 0 && <span aria-hidden style={{ position: "absolute", top: 4, right: 4, minWidth: 16, height: 16, padding: "0 4px", boxSizing: "border-box", borderRadius: 8, background: "var(--fire)", color: "#fff", font: "800 10px/16px var(--sans)", textAlign: "center" }}>{unread > 9 ? "9+" : unread}</span>}
+            </button>
+          </div>
+        )}
       </header>
       <DemoNote />
       <div className="scroll" style={{ paddingBottom: 10 }}>
@@ -99,24 +120,56 @@ export function Inicio() {
 let lastQ = "";
 let lastCat: { key: string; type: MediaType } | null = null;
 
+/** Deja solo lo que está en tus plataformas (si el filtro está puesto) */
+function useOnlyMine(list: Media[] | null): Media[] | null {
+  const { onlyMine, myPlatforms } = useHype();
+  const on = onlyMine && myPlatforms.length > 0;
+  const [out, setOut] = useState<Media[] | null>(null);
+  useEffect(() => {
+    if (!on || !list) { setOut(list); return; }
+    let alive = true;
+    setOut(null);
+    Promise.all(list.slice(0, 40).map(m => onPlatforms(m, myPlatforms).then(ok => (ok ? m : null))))
+      .then(r => { if (alive) setOut(r.filter(Boolean) as Media[]); });
+    return () => { alive = false; };
+  }, [list, on, myPlatforms]);
+  return out;
+}
+
+function OnlyMineSwitch() {
+  const { onlyMine, setOnlyMine, myPlatforms } = useHype();
+  if (!myPlatforms.length) return null;
+  return (
+    <button type="button" className="tap" role="switch" aria-checked={onlyMine} onClick={() => setOnlyMine(!onlyMine)}
+      style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 40, marginTop: 8, font: "700 13.5px var(--sans)", color: onlyMine ? "var(--ink)" : "var(--mid)" }}>
+      <span style={{ width: 40, height: 24, borderRadius: 12, padding: 3, boxSizing: "border-box", background: onlyMine ? "var(--flame-deep)" : "var(--raised)", transition: "background .2s", flexShrink: 0 }}>
+        <span style={{ display: "block", width: 18, height: 18, borderRadius: 9, background: "#fff", transform: `translateX(${onlyMine ? 16 : 0}px)`, transition: "transform .2s" }} />
+      </span>
+      Solo en mis plataformas
+    </button>
+  );
+}
+
 function Explorar({ c, type, setType, onClose }: { c: Category; type: MediaType; setType: (t: MediaType) => void; onClose: () => void }) {
   const [items, setItems] = useState<Media[] | null>(null);
   const [page, setPage] = useState(1);
   const [more, setMore] = useState(true);
   const [busy, setBusy] = useState(false);
   const genres = catGenres(c, type);
+  const { onlyMine, myPlatforms } = useHype();
+  const providers = onlyMine && myPlatforms.length ? myPlatforms : undefined;
 
   useEffect(() => {
     setItems(null); setPage(1); setMore(true);
     if (!genres) return;
-    discover({ type, genres, page: 1 }).then(r => { setItems(r); setMore(r.length >= 18); }).catch(() => setItems([]));
-  }, [c.key, type]); // eslint-disable-line react-hooks/exhaustive-deps
+    discover({ type, genres, page: 1, providers }).then(r => { setItems(r); setMore(r.length >= 18); }).catch(() => setItems([]));
+  }, [c.key, type, providers?.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadMore = async () => {
     if (!genres || busy) return;
     setBusy(true);
     try {
-      const r = await discover({ type, genres, page: page + 1 });
+      const r = await discover({ type, genres, page: page + 1, providers });
       setItems(p => { const seen = new Set((p ?? []).map(keyOf)); return [...(p ?? []), ...r.filter(m => !seen.has(keyOf(m)))]; });
       setPage(page + 1); setMore(r.length >= 18);
     } catch { setMore(false); }
@@ -146,7 +199,7 @@ function Explorar({ c, type, setType, onClose }: { c: Category; type: MediaType;
           {more && <div className="pad" style={{ marginTop: 16 }}><button className="tap btn ghost" onClick={loadMore} disabled={busy}>{busy ? "Cargando…" : "Ver más"}</button></div>}
         </>
       ) : (
-        <div className="pad muted" style={{ textAlign: "center", padding: "30px" }}>No hay nada en esta categoría todavía.</div>
+        <div className="pad muted" style={{ textAlign: "center", padding: "30px" }}>{providers ? "No hay nada de esta categoría en tus plataformas." : "No hay nada en esta categoría todavía."}</div>
       )}
     </>
   );
@@ -161,6 +214,10 @@ export function Buscar() {
   const [res, setRes] = useState<Media[] | null>(null);
   const [trend, setTrend] = useState<Media[] | null>(null);
   const seq = useRef(0);
+  const { onlyMine, setOnlyMine, myPlatforms } = useHype();
+  const filtering = onlyMine && myPlatforms.length > 0;
+  const shown = useOnlyMine(res);
+  const trendShown = useOnlyMine(trend);
 
   useEffect(() => { trending("all").then(setTrend).catch(() => setTrend([])); }, []);
 
@@ -184,19 +241,23 @@ export function Buscar() {
             style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", fontSize: 16, color: "var(--ink)" }} />
           {q && <button type="button" className="tap" onClick={() => setQ("")} aria-label="Borrar" style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.close}</button>}
         </div>
+        <OnlyMineSwitch />
       </form>
       <DemoNote />
       <div className="scroll" style={{ paddingBottom: 16 }} aria-live="polite">
         {q.trim() ? (
-          res === null ? (
+          shown === null ? (
             <div className="grid">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel" style={{ aspectRatio: "2 / 3" }} />)}</div>
-          ) : res.length ? (
+          ) : shown.length ? (
             <>
-              <div className="label pad" style={{ marginBottom: 10 }}>{res.length} resultado{res.length === 1 ? "" : "s"}</div>
-              <div className="grid">{res.map(m => <MediaCard key={keyOf(m)} m={m} />)}</div>
+              <div className="label pad" style={{ marginBottom: 10 }}>{shown.length} resultado{shown.length === 1 ? "" : "s"}{filtering ? " en tus plataformas" : ""}</div>
+              <div className="grid">{shown.map(m => <MediaCard key={keyOf(m)} m={m} />)}</div>
             </>
           ) : (
-            <div className="pad muted" style={{ textAlign: "center", padding: "40px 30px" }}>No encontramos «{q}». Prueba con otro título o revisa cómo se escribe.</div>
+            <div className="pad muted" style={{ textAlign: "center", padding: "40px 30px" }}>
+              {filtering && res?.length ? <>«{q}» no está en tus plataformas.<br /><button className="tap" onClick={() => setOnlyMine(false)} style={{ marginTop: 12, minHeight: 40, font: "800 14px var(--sans)", color: "var(--fire-2)" }}>Buscar en todas</button></>
+                : <>No encontramos «{q}». Prueba con otro título o revisa cómo se escribe.</>}
+            </div>
           )
         ) : (
           browse && browseCat ? (
@@ -208,8 +269,8 @@ export function Buscar() {
                 <button key={c.key} className="tap chip" onClick={() => setBrowse({ key: c.key, type: c.tv ? "tv" : "movie" })} style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{c.es}</button>
               ))}
             </div>
-            <div className="label pad" style={{ marginBottom: 10 }}>Tendencias</div>
-            {trend ? <div className="grid">{trend.slice(0, 18).map(m => <MediaCard key={keyOf(m)} m={m} />)}</div>
+            <div className="label pad" style={{ marginBottom: 10 }}>{filtering ? "Tendencias en tus plataformas" : "Tendencias"}</div>
+            {trendShown ? <div className="grid">{trendShown.slice(0, 18).map(m => <MediaCard key={keyOf(m)} m={m} />)}</div>
               : <div className="grid">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel" style={{ aspectRatio: "2 / 3" }} />)}</div>}
           </>
         )}

@@ -35,12 +35,26 @@ export interface Detail extends Media {
   trailer?: string;
   /** Temporadas (sin especiales) con su número de capítulos */
   seasonList?: { n: number; episodes: number; air?: string }[];
-  nextEpisode?: { s: number; e: number; air?: string };
+  nextEpisode?: { s: number; e: number; air?: string; name?: string };
+  lastEpisode?: { s: number; e: number; air?: string; name?: string };
+  release?: string;
   cast: string[];
   where: WhereToWatch;
 }
 
 export interface Episode { n: number; name: string; runtime?: number; air?: string }
+
+export interface InboxItem {
+  id: string;
+  kind: "llega" | "capitulo" | "estreno" | "seguidor" | "lista";
+  title: string;
+  text: string;
+  at: number;
+  read?: boolean;
+  poster?: string | null;
+  media?: { id: number; type: MediaType; title: string; poster?: string | null };
+  provider?: Provider;
+}
 
 export interface RadarItem {
   id: number;
@@ -55,7 +69,7 @@ export interface RadarItem {
 }
 
 export type Screen = "bienvenida" | "cuenta" | "plataformas" | "inicio" | "buscar" | "detalle" | "quevemos" | "radar" | "ajustes"
-  | "opiniones" | "wrapped" | "match" | "amigos" | "vistos" | "perfil";
+  | "opiniones" | "wrapped" | "match" | "amigos" | "vistos" | "perfil" | "calendario" | "avisos" | "listas" | "lista" | "compensa";
 
 /** Algo que has visto (y, si le pones nota, tu opinión pública) */
 export interface WatchedItem {

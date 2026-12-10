@@ -5,6 +5,7 @@ import type { Detail, Provider } from "../types";
 import { I, Poster, ProviderBadge } from "../components/ui";
 import { SeenCard, useHypeScore } from "./Social";
 import { PorDondeVas } from "./Capitulos";
+import { AddToList } from "./Listas";
 
 function ProviderRow({ p, mine, href }: { p: Provider; mine: boolean; href?: string }) {
   const body = (
@@ -137,6 +138,7 @@ export function Detalle() {
           </button>}
           {!showcase && <SeenCard d={d} m={m} onPublished={() => setRefresh(r => r + 1)} />}
           {!showcase && !seen && d && d.type === "tv" && (d.seasonList?.length ?? 0) > 0 && <PorDondeVas d={d} />}
+          {!showcase && <AddToList m={m} />}
 
           <h2 className="h2" style={{ margin: "26px 0 6px" }}>Dónde verla</h2>
           {!d && !failed ? (
