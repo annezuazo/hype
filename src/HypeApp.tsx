@@ -12,7 +12,7 @@ import { Compensa } from "./screens/Compensa";
 import { Noche, NocheCrear } from "./screens/Noche";
 import { Amigos, Match, Opiniones, Wrapped } from "./screens/Social";
 
-const SCREENS: Record<Screen, () => JSX.Element | null> = {
+export const SCREENS: Record<Screen, () => JSX.Element | null> = {
   bienvenida: Bienvenida,
   cuenta: Cuenta,
   plataformas: Plataformas,

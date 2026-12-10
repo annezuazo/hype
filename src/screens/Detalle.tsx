@@ -7,7 +7,7 @@ import { OpinionesPreview, SeenCard, useHypeScore } from "./Social";
 import { PorDondeVas } from "./Capitulos";
 import { AddToList, PlanButton } from "./Listas";
 
-function ProviderRow({ p, mine, href }: { p: Provider; mine: boolean; href?: string }) {
+export function ProviderRow({ p, mine, href }: { p: Provider; mine: boolean; href?: string }) {
   const body = (
     <>
       <ProviderBadge p={p} size={38} />

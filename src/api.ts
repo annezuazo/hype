@@ -4,7 +4,7 @@
 import type { Detail, Episode, Media, MediaType, Provider, WhereToWatch } from "./types";
 import { demoResponse } from "./demo";
 
-export const IMG = (path?: string | null, size: "w92" | "w185" | "w342" | "w780" = "w342") =>
+export const IMG = (path?: string | null, size: "w92" | "w185" | "w342" | "w780" | "w1280" = "w342") =>
   path ? `https://image.tmdb.org/t/p/${size}${path}` : null;
 
 export const REGION = "ES";
