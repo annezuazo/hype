@@ -12,6 +12,7 @@ const ALLOWED = [
   /^search\/(multi|movie|tv)$/,
   /^(movie|tv)\/\d+$/,
   /^(movie|tv)\/\d+\/watch\/providers$/,
+  /^tv\/\d+\/season\/\d+$/,
   /^discover\/(movie|tv)$/,
   /^watch\/providers\/(movie|tv)$/,
   /^genre\/(movie|tv)\/list$/,

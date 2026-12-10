@@ -5,7 +5,7 @@ import { Bienvenida, Cuenta, Plataformas } from "./screens/Onboarding";
 import { Buscar, Inicio } from "./screens/Home";
 import { Detalle } from "./screens/Detalle";
 import { QueVemos, Radar } from "./screens/More";
-import { Tu, Vistos } from "./screens/Tu";
+import { Perfil, Tu, Vistos } from "./screens/Tu";
 import { Amigos, Match, Opiniones, Wrapped } from "./screens/Social";
 
 const SCREENS: Record<Screen, () => JSX.Element | null> = {
@@ -19,6 +19,7 @@ const SCREENS: Record<Screen, () => JSX.Element | null> = {
   radar: Radar,
   ajustes: Tu,
   vistos: Vistos,
+  perfil: Perfil,
   opiniones: Opiniones,
   wrapped: Wrapped,
   match: Match,

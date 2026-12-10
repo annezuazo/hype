@@ -1,5 +1,5 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { IMG } from "../api";
+import { IMG, logoFor } from "../api";
 import { useEmbers } from "../lib/embers";
 import { useHype } from "../store";
 import type { Media, Provider, Screen } from "../types";
@@ -81,7 +81,7 @@ export const brandColor = (name: string) => BRAND.find(([r]) => r.test(name))?.[
 
 export function ProviderBadge({ p, size = 34 }: { p: Provider; size?: number }) {
   const [failed, setFailed] = useState(false);
-  const src = IMG(p.logo, "w92");
+  const src = IMG(p.logo || logoFor(p.id), "w92");
   return (
     <span className="prov" style={{ width: size, height: size, borderRadius: size * 0.28, background: brandColor(p.name), fontSize: size * 0.42 }} title={p.name}>
       {src && !failed ? <img src={src} alt={p.name} loading="lazy" onError={() => setFailed(true)} /> : p.name[0]}

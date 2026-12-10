@@ -31,9 +31,16 @@ export interface Detail extends Media {
   seasons?: number; // series
   episodes?: number; // series
   status?: string;
+  /** Vídeo de YouTube del tráiler */
+  trailer?: string;
+  /** Temporadas (sin especiales) con su número de capítulos */
+  seasonList?: { n: number; episodes: number; air?: string }[];
+  nextEpisode?: { s: number; e: number; air?: string };
   cast: string[];
   where: WhereToWatch;
 }
+
+export interface Episode { n: number; name: string; runtime?: number; air?: string }
 
 export interface RadarItem {
   id: number;
@@ -48,7 +55,7 @@ export interface RadarItem {
 }
 
 export type Screen = "bienvenida" | "cuenta" | "plataformas" | "inicio" | "buscar" | "detalle" | "quevemos" | "radar" | "ajustes"
-  | "opiniones" | "wrapped" | "match" | "amigos" | "vistos";
+  | "opiniones" | "wrapped" | "match" | "amigos" | "vistos" | "perfil";
 
 /** Algo que has visto (y, si le pones nota, tu opinión pública) */
 export interface WatchedItem {

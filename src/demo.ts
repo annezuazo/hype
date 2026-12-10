@@ -85,7 +85,13 @@ export function demoResponse(path: string, params: Record<string, string | numbe
     return {
       ...raw(f), genres: f.genres.map(g => ({ id: g, name: GENRES[g] ?? "" })), runtime: f.runtime, number_of_seasons: f.seasons,
       credits: { cast: f.cast.map(name => ({ name })) }, "watch/providers": { results: providers(f) },
+      videos: { results: [{ site: "YouTube", type: "Trailer", key: "aqz-KE-bpKQ", iso_639_1: "es", official: true }] },
+      seasons: f.seasons ? Array.from({ length: f.seasons }, (_, i) => ({ season_number: i + 1, episode_count: 8, air_date: `${Number(f.year) - f.seasons! + 1 + i}-01-10` })) : undefined,
     };
+  }
+  if ((m = path.match(/^tv\/(\d+)\/season\/(\d+)$/))) {
+    const names = ["El comienzo", "Mar de fondo", "Lo que no se dice", "Resaca", "La otra orilla", "Marea alta", "Sin vuelta atrás", "Final"];
+    return { episodes: names.map((name, i) => ({ episode_number: i + 1, name, runtime: 44 + (i % 3) * 4, air_date: "2025-01-10" })) };
   }
   if (path.startsWith("watch/providers/")) {
     return { results: PROVIDERS.map((p, i) => ({ ...p, display_priorities: { ES: i } })) };

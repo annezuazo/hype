@@ -1,7 +1,7 @@
 // Acceso a TMDB a través de /api/tmdb (la función de Vercel que guarda la clave).
 // Si la función no responde (sin clave, sin conexión o probando en local), usamos datos de ejemplo.
 
-import type { Detail, Media, MediaType, Provider, WhereToWatch } from "./types";
+import type { Detail, Episode, Media, MediaType, Provider, WhereToWatch } from "./types";
 import { demoResponse } from "./demo";
 
 export const IMG = (path?: string | null, size: "w92" | "w185" | "w342" | "w780" = "w342") =>
@@ -62,7 +62,21 @@ function toMedia(r: any, fallbackType?: MediaType): Media | null {
   };
 }
 
-const toProvider = (p: any): Provider => ({ id: p.provider_id, name: p.provider_name, logo: p.logo_path });
+// Logos oficiales de las plataformas (los da TMDB): los guardamos para pintarlos en cualquier sitio
+const LOGOS_KEY = "hype:logos";
+let logos: Record<number, string> = {};
+try { logos = JSON.parse(localStorage.getItem(LOGOS_KEY) || "{}"); } catch { /* sin almacenamiento */ }
+let logosTimer: ReturnType<typeof setTimeout> | undefined;
+function rememberLogo(id: number, path?: string | null) {
+  if (!path || logos[id] === path) return;
+  logos[id] = path;
+  clearTimeout(logosTimer);
+  logosTimer = setTimeout(() => { try { localStorage.setItem(LOGOS_KEY, JSON.stringify(logos)); } catch { /* nada */ } }, 300);
+}
+export const logoFor = (id: number) => logos[id] ?? null;
+export const hasLogos = (ids: number[]) => ids.every(id => logos[id]);
+
+const toProvider = (p: any): Provider => { rememberLogo(p.provider_id, p.logo_path); return { id: p.provider_id, name: p.provider_name, logo: p.logo_path }; };
 
 // Variantes que repiten la misma plataforma ("con anuncios", "Amazon Channel"…).
 // Solo se ocultan en la web de presentación (cleanProviders); la app las muestra todas.
@@ -97,7 +111,10 @@ export async function search(query: string): Promise<Media[]> {
 }
 
 export async function details(type: MediaType, id: number): Promise<Detail> {
-  const d = await tmdb(`${type}/${id}`, { append_to_response: "watch/providers,credits" });
+  const d = await tmdb(`${type}/${id}`, { append_to_response: "watch/providers,credits,videos", include_video_language: "es,en,null" });
+  const vids: any[] = (d.videos?.results ?? []).filter((v: any) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"));
+  const rank = (v: any) => (v.type === "Trailer" ? 0 : 2) + (v.iso_639_1 === "es" ? 0 : 1) + (v.official ? 0 : 0.5);
+  const trailer = vids.sort((a, b) => rank(a) - rank(b))[0]?.key;
   const base = toMedia({ ...d, media_type: type }) as Media;
   return {
     ...base,
@@ -107,9 +124,17 @@ export async function details(type: MediaType, id: number): Promise<Detail> {
     episodes: d.number_of_episodes ?? (d.number_of_seasons ? d.number_of_seasons * 8 : undefined),
     genreIds: (d.genres ?? []).map((g: any) => g.id),
     status: d.status,
+    trailer,
+    seasonList: type === "tv" ? (d.seasons ?? []).filter((x: any) => x.season_number > 0 && x.episode_count > 0).map((x: any) => ({ n: x.season_number, episodes: x.episode_count, air: x.air_date ?? undefined })) : undefined,
+    nextEpisode: d.next_episode_to_air ? { s: d.next_episode_to_air.season_number, e: d.next_episode_to_air.episode_number, air: d.next_episode_to_air.air_date } : undefined,
     cast: (d.credits?.cast ?? []).slice(0, 6).map((c: any) => c.name),
     where: toWhere(d["watch/providers"]?.results),
   };
+}
+
+export async function season(id: number, n: number): Promise<Episode[]> {
+  const d = await tmdb(`tv/${id}/season/${n}`);
+  return (d.episodes ?? []).map((e: any) => ({ n: e.episode_number, name: e.name || `Capítulo ${e.episode_number}`, runtime: e.runtime ?? undefined, air: e.air_date ?? undefined }));
 }
 
 export async function whereToWatch(type: MediaType, id: number): Promise<WhereToWatch> {
@@ -152,7 +177,12 @@ const SEARCH: [RegExp, (q: string) => string][] = [
   [/netflix/i, q => `https://www.netflix.com/search?q=${q}`],
   [/prime video|amazon video/i, q => `https://www.primevideo.com/search?phrase=${q}`],
   [/apple tv/i, q => `https://tv.apple.com/es/search?term=${q}`],
+  [/disney/i, q => `https://www.disneyplus.com/es-es/search?q=${q}`],
+  [/hbo|^max$/i, q => `https://play.hbomax.com/search?q=${q}`],
+  [/filmin/i, q => `https://www.filmin.es/busqueda?q=${q}`],
 ];
+/** Si abrimos la plataforma con el título buscado (true) o la página con todas las opciones (false) */
+export const opensSearch = (p: Provider) => SEARCH.some(([r]) => r.test(p.name));
 
 export function providerLink(p: Provider, title: string, fallback?: string): string | undefined {
   const hit = SEARCH.find(([r]) => r.test(p.name));

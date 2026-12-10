@@ -54,6 +54,9 @@ function useHypeState(showcase: boolean) {
   const [radar, setRadar] = usePersistent<RadarItem[]>("radar", [], ns);
   const [watched, setWatched] = usePersistent<Record<string, WatchedItem>>("watched", {}, ns);
   const [publicName, setPublicNameState] = useState<string | null>(null);
+  const [avatar, setAvatarState] = usePersistent<string | null>("avatar", null, ns);
+  /** Por dónde vas en cada serie: temporada y último capítulo visto */
+  const [progress, setProgressState] = usePersistent<Record<number, { s: number; e: number }>>("progress", {}, ns);
   const [following, setFollowing] = useState<string[]>([]);
 
   // Cuentas (solo en la app, nunca en el móvil de la web)
@@ -196,14 +199,20 @@ function useHypeState(showcase: boolean) {
         db.from("profiles").select("platforms, platform_names").eq("id", userId).maybeSingle(),
         db.from("radar").select("*").order("added_at", { ascending: false }),
         db.from("watched").select("*").eq("user_id", userId),
-        db.from("public_profiles").select("name").eq("id", userId).maybeSingle(),
+        db.from("public_profiles").select("*").eq("id", userId).maybeSingle(),
         db.from("follows").select("followee").eq("follower", userId),
       ]);
+      db.from("progress").select("*").then(({ data: pr, error: pe }) => {
+        if (pe || !pr) return;
+        if (pr.length) setProgressState(Object.fromEntries(pr.map((x: any) => [x.tmdb_id, { s: x.season, e: x.episode }])));
+        else if (Object.keys(progress).length) db.from("progress").upsert(Object.entries(progress).map(([id, v]) => ({ user_id: userId, tmdb_id: Number(id), season: v.s, episode: v.e }))).then();
+      });
       if (seen) {
         if (seen.length) setWatched(Object.fromEntries(seen.map(x => { const w = wFrom(x); return [keyOf(w), w]; })));
         else if (Object.keys(watched).length) db.from("watched").upsert(Object.values(watched).map(w => wRow(w, userId)), { onConflict: "user_id,media_type,tmdb_id" }).then();
       }
       setPublicNameState(pub?.name ?? null);
+      if (pub && "avatar" in pub) setAvatarState(pub.avatar ?? null);
       setFollowing((fol ?? []).map((f: any) => f.followee));
       if (cancelled) return;
       if (e1 || e2) {
@@ -262,14 +271,45 @@ function useHypeState(showcase: boolean) {
     return true;
   }, [watched, setWatched, cloud, userId]);
 
+  /** Quitar tu opinión: sigue marcada como vista, pero ya no la ve nadie */
+  const removeOpinion = useCallback(async (m: { id: number; type: MediaType }) => {
+    const prev = watched[keyOf(m)];
+    if (!prev) return false;
+    const w: WatchedItem = { ...prev, rating: undefined, reactions: [], body: undefined, spoiler: false };
+    setWatched(p => ({ ...p, [keyOf(m)]: w }));
+    if (cloud && userId) {
+      const { error } = await cloud.from("watched").upsert(wRow(w, userId), { onConflict: "user_id,media_type,tmdb_id" });
+      return !error;
+    }
+    return true;
+  }, [watched, setWatched, cloud, userId]);
+
+  const setProgress = useCallback((id: number, s: number, e: number) => {
+    setProgressState(p => { const n = { ...p }; if (e <= 0 && s <= 1) delete n[id]; else n[id] = { s, e }; return n; });
+    if (cloud && userId) {
+      if (e <= 0 && s <= 1) cloud.from("progress").delete().eq("user_id", userId).eq("tmdb_id", id).then();
+      else cloud.from("progress").upsert({ user_id: userId, tmdb_id: id, season: s, episode: e, updated_at: new Date().toISOString() }).then();
+    }
+  }, [setProgressState, cloud, userId]);
+
   // ─── Perfil público y amigos ────────────────────────────────────────────
-  const setPublicName = useCallback(async (name: string) => {
+  /** Guarda tu nombre y, si lo pasas, tu foto (null = quitarla). "noavatar": el nombre sí, la foto no (falta el SQL) */
+  const setPublicName = useCallback(async (name: string, photo?: string | null): Promise<boolean | "noavatar"> => {
     if (!cloud || !userId) return false;
     const hue = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
-    const { error } = await cloud.from("public_profiles").upsert({ id: userId, name: name.trim(), hue });
+    const row: Record<string, unknown> = { id: userId, name: name.trim(), hue };
+    if (photo !== undefined) row.avatar = photo;
+    let { error } = await cloud.from("public_profiles").upsert(row);
+    let result: boolean | "noavatar" = !error;
+    if (error && photo !== undefined) {
+      delete row.avatar;
+      ({ error } = await cloud.from("public_profiles").upsert(row));
+      result = error ? false : "noavatar";
+    }
     if (!error) setPublicNameState(name.trim());
-    return !error;
-  }, [cloud, userId]);
+    if (result === true && photo !== undefined) setAvatarState(photo);
+    return result;
+  }, [cloud, userId, setAvatarState]);
 
   const follow = useCallback(async (id: string) => {
     if (!cloud || !userId) return;
@@ -289,7 +329,7 @@ function useHypeState(showcase: boolean) {
     if (!r || !r.ok) return false;
     try { Object.keys(localStorage).filter(k => k.startsWith("hype:")).forEach(k => localStorage.removeItem(k)); } catch { /* nada */ }
     await cloud.auth.signOut().catch(() => {});
-    setRadar([]); setWatched({}); setMyPlatforms([]); setPlatformNames({}); setOnboarded(false); setPublicNameState(null); setFollowing([]);
+    setRadar([]); setWatched({}); setMyPlatforms([]); setPlatformNames({}); setOnboarded(false); setPublicNameState(null); setFollowing([]); setAvatarState(null); setProgressState({});
     setStack([]); setScreen("bienvenida");
     return true;
   }, [cloud, setRadar, setWatched, setMyPlatforms, setPlatformNames, setOnboarded]);
@@ -335,6 +375,8 @@ function useHypeState(showcase: boolean) {
     setRadar([]);
     setWatched({});
     setPublicNameState(null);
+    setAvatarState(null);
+    setProgressState({});
     setFollowing([]);
     setMyPlatforms([]);
     setPlatformNames({});
@@ -346,7 +388,7 @@ function useHypeState(showcase: boolean) {
   return {
     screen, go, tab, back, open, current,
     onboarded, finishOnboarding, resetAll, saveProfile,
-    watched, markWatched, unmarkWatched, saveOpinion, publicName, setPublicName, following, follow, unfollow, deleteAccount,
+    watched, markWatched, unmarkWatched, saveOpinion, removeOpinion, publicName, setPublicName, avatar, progress, setProgress, following, follow, unfollow, deleteAccount,
     isCloud: !!cloud, user, authReady, synced, signUp, signIn, resetPassword, accessToken, cloud,
     myPlatforms, setMyPlatforms, platformNames, setPlatformNames,
     radar, inRadar, addToRadar, removeFromRadar, checkRadar, avail,

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { hasLogos, platforms as loadPlatforms } from "../api";
 import { enablePush, disablePush, pushState, sendTestPush, type PushState } from "../lib/push";
 import { keyOf, useHype } from "../store";
 import type { MediaType, WatchedItem } from "../types";
-import { I, Poster, ProviderBadge } from "../components/ui";
+import { Header, I, Poster, ProviderBadge } from "../components/ui";
 import { install, isIOS, isStandalone } from "../notify";
 import { Avatar, GENRE_NAME } from "./Social";
 
@@ -32,7 +33,10 @@ function Llamas({ n }: { n?: number }) {
 
 export function Tu() {
   const h = useHype();
-  const { myPlatforms, platformNames, go, open, resetAll, notify, isCloud, user, cloud, accessToken, watched, publicName, deleteAccount, following, resetPassword } = h;
+  const { myPlatforms, platformNames, go, open, resetAll, notify, isCloud, user, cloud, accessToken, watched, publicName, deleteAccount, following, resetPassword, avatar, removeOpinion } = h;
+  const [, setLogosTick] = useState(0);
+  useEffect(() => { if (myPlatforms.length && !hasLogos(myPlatforms)) loadPlatforms().then(() => setLogosTick(t => t + 1)).catch(() => {}); }, [myPlatforms]);
+  const [delKey, setDelKey] = useState<string | null>(null);
   const items = useMemo(() => Object.values(watched).sort((a, b) => b.at - a.at), [watched]);
   const reviews = items.filter(w => w.rating);
   const name = publicName ?? (user?.email ? user.email.split("@")[0] : "Tú");
@@ -118,12 +122,12 @@ export function Tu() {
 
         {/* Perfil */}
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <Avatar name={name} hue={hueOf(name)} size={62} />
+          <Avatar name={name} hue={hueOf(name)} src={avatar} size={62} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ font: "800 20px var(--display)", letterSpacing: "-.03em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{account ? name : "Sin cuenta"}</div>
             <div className="muted" style={{ fontSize: 13, marginTop: 3 }}>{account ? (since ? `En HYPE desde ${MONTHS[since.getMonth()]} de ${since.getFullYear()}` : "En la nube") : "Todo se guarda en este móvil"}</div>
           </div>
-          {account && <button className="tap" onClick={() => go("amigos")} style={{ minHeight: 40, padding: "0 14px", borderRadius: 999, border: "1px solid var(--line)", color: "var(--ink)", font: "800 12.5px var(--sans)" }}>Editar</button>}
+          {account && <button className="tap" onClick={() => go("perfil")} style={{ minHeight: 40, padding: "0 14px", borderRadius: 999, border: "1px solid var(--line)", color: "var(--ink)", font: "800 12.5px var(--sans)" }}>Editar</button>}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 16 }}>
           {stat(items.length, "Vistos", () => go("vistos"))}
@@ -187,13 +191,25 @@ export function Tu() {
           <>
             <SectionTitle>Tus últimas opiniones</SectionTitle>
             <div style={{ display: "grid", gap: 10 }}>
-              {reviews.slice(0, 2).map(w => (
-                <button key={keyOf(w)} className="tap" onClick={() => open({ id: w.id, type: w.type, title: w.title, year: w.year, poster: w.poster })} style={{ ...box, padding: "14px 16px", display: "grid", gap: 6, textAlign: "left", color: "var(--ink)" }}>
-                  <span style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><b style={{ font: "800 14px var(--sans)" }}>{w.title}</b><Llamas n={w.rating} /></span>
-                  {w.body && <span style={{ fontSize: 13.5, lineHeight: 1.45, color: "var(--mid)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>«{w.body}»</span>}
-                  <span className="muted" style={{ font: "700 12px var(--sans)" }}>{w.reactions.slice(0, 2).join(" · ") || (w.type === "movie" ? "Peli" : "Serie")}</span>
-                </button>
-              ))}
+              {reviews.slice(0, 3).map(w => {
+                const k = keyOf(w), asking = delKey === k;
+                return (
+                  <div key={k} style={{ ...box, display: "grid" }}>
+                    <button className="tap" onClick={() => open({ id: w.id, type: w.type, title: w.title, year: w.year, poster: w.poster })} style={{ padding: "14px 16px 6px", display: "grid", gap: 6, textAlign: "left", color: "var(--ink)" }}>
+                      <span style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><b style={{ font: "800 14px var(--sans)" }}>{w.title}</b><Llamas n={w.rating} /></span>
+                      {w.body && <span style={{ fontSize: 13.5, lineHeight: 1.45, color: "var(--mid)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>«{w.body}»</span>}
+                    </button>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 16px 6px" }}>
+                      <span className="muted" style={{ font: "700 12px var(--sans)" }}>{w.reactions.slice(0, 2).join(" · ") || (w.type === "movie" ? "Peli" : "Serie")}</span>
+                      <button className="tap" onClick={async () => {
+                        if (!asking) { setDelKey(k); setTimeout(() => setDelKey(x => (x === k ? null : x)), 4000); return; }
+                        setDelKey(null);
+                        notify((await removeOpinion(w)) ? { title: "Opinión borrada" } : { title: "No se ha podido borrar" });
+                      }} style={{ minHeight: 36, padding: "0 2px", font: "800 12.5px var(--sans)", color: asking ? "#ff8a98" : "var(--low)" }}>{asking ? "¿Seguro? Toca otra vez" : "Borrar"}</button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </>
         )}
@@ -253,14 +269,14 @@ export function Tu() {
               <button className="tap" onClick={changePassword} style={rowStyle}>Cambiar contraseña <span className="muted">→</span></button>
               <button className="tap" onClick={() => (confirmOut ? resetAll() : setConfirmOut(true))} style={{ ...rowStyle, borderBottom: 0, color: confirmOut ? "#ff8a98" : "var(--ink)" }}>{confirmOut ? "Pulsa otra vez para cerrar sesión" : "Cerrar sesión"}</button>
             </div>
-            <button className="tap" onClick={doDelete} style={{ width: "100%", marginTop: 12, minHeight: 44, borderRadius: 14, border: `1px solid ${delStep ? "#ff5a6e" : "transparent"}`, color: "#ff8a98", font: "700 13px var(--sans)" }}>
+            <button className="tap" onClick={doDelete} style={{ display: "block", textAlign: "center", width: "100%", marginTop: 12, minHeight: 44, padding: "0 16px", borderRadius: 14, border: `1px solid ${delStep ? "#ff5a6e" : "transparent"}`, color: "#ff8a98", font: "700 13px var(--sans)" }}>
               {delStep === 0 ? "Borrar mi cuenta" : delStep === 1 ? "Se borrará todo: radar, vistos, opiniones y amigos. ¿Seguro?" : "Pulsa otra vez para borrarla para siempre"}
             </button>
             <p className="muted" style={{ fontSize: 11.5, lineHeight: 1.5, textAlign: "center", margin: "8px 0 0" }}>Tus opiniones con llamas y tu nombre los ve la gente con cuenta. Lo que marcas como visto sin opinar solo lo ves tú.</p>
           </>
         ) : (
           <div style={box}>
-            <button className="tap" onClick={() => (confirmOut ? resetAll() : setConfirmOut(true))} style={{ ...rowStyle, borderBottom: 0, color: "#ff8a98" }}>{confirmOut ? "Pulsa otra vez para borrarlo todo" : "Borrar mis datos de este móvil"}</button>
+            <button className="tap" onClick={() => (confirmOut ? resetAll() : setConfirmOut(true))} style={{ ...rowStyle, borderBottom: 0, color: "#ff8a98", justifyContent: "center" }}>{confirmOut ? "Pulsa otra vez para borrarlo todo" : "Borrar mis datos de este móvil"}</button>
           </div>
         )}
 
@@ -327,4 +343,77 @@ export function Vistos() {
 function BackBtn() {
   const { back } = useHype();
   return <button className="tap icon-btn" onClick={back} aria-label="Volver" style={{ border: 0, marginLeft: -8 }}>{I.back}</button>;
+}
+
+// ─── Editar perfil: nombre y foto ───────────────────────────────────────────
+
+/** Recorta la foto en cuadrado y la deja pequeña (unos 20 KB) */
+async function squarePhoto(file: File, size = 320): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = size;
+    const c = cv.getContext("2d")!;
+    c.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+    let q = 0.82, out = cv.toDataURL("image/jpeg", q);
+    while (out.length > 140000 && q > 0.4) { q -= 0.12; out = cv.toDataURL("image/jpeg", q); }
+    return out;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+export function Perfil() {
+  const { publicName, avatar, setPublicName, notify, back, user } = useHype();
+  const [name, setName] = useState(publicName ?? "");
+  const [photo, setPhoto] = useState<string | null>(avatar);
+  const [busy, setBusy] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const ok = name.trim().length >= 2 && name.trim().length <= 30;
+  const changed = name.trim() !== (publicName ?? "") || photo !== avatar;
+
+  const pick = async (f?: File) => {
+    if (!f) return;
+    try { setPhoto(await squarePhoto(f)); } catch { notify({ title: "No se ha podido abrir la foto", text: "Prueba con otra." }); }
+  };
+  const save = async () => {
+    if (!ok || busy) return;
+    setBusy(true);
+    const r = await setPublicName(name, photo !== avatar ? photo : undefined);
+    setBusy(false);
+    if (r === "noavatar") notify({ title: "Nombre guardado", text: "La foto no: falta un paso en la base de datos (perfil-y-capitulos.sql).", ms: 7000 });
+    else if (r) { notify({ title: "Perfil guardado" }); back(); }
+    else notify({ title: "No se ha podido guardar", text: "Revisa la conexión y vuelve a probar." });
+  };
+  const shown = name.trim() || (user?.email?.split("@")[0] ?? "?");
+
+  return (
+    <div className="screen">
+      <Header back title="Editar perfil" />
+      <div className="scroll" style={{ padding: "6px 20px 28px" }}>
+        <div style={{ display: "grid", justifyItems: "center", gap: 12 }}>
+          <button className="tap" onClick={() => file.current?.click()} aria-label="Cambiar foto" style={{ position: "relative", borderRadius: "50%" }}>
+            <Avatar name={shown} hue={hueOf(shown)} src={photo} size={112} />
+            <span style={{ position: "absolute", right: 2, bottom: 2, width: 34, height: 34, borderRadius: "50%", background: "var(--flame-deep)", border: "3px solid var(--bg)", display: "grid", placeItems: "center", color: "#fff" }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+            </span>
+          </button>
+          <div style={{ display: "flex", gap: 18 }}>
+            <button className="tap" onClick={() => file.current?.click()} style={{ minHeight: 40, font: "800 14px var(--sans)", color: "var(--fire-2)" }}>{photo ? "Cambiar foto" : "Añadir foto"}</button>
+            {photo && <button className="tap" onClick={() => setPhoto(null)} style={{ minHeight: 40, font: "800 14px var(--sans)", color: "var(--low)" }}>Quitar foto</button>}
+          </div>
+          <input ref={file} type="file" accept="image/*" hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+        </div>
+
+        <label style={{ display: "block", marginTop: 22 }}>
+          <span className="label" style={{ display: "block", marginBottom: 8 }}>Tu nombre en HYPE</span>
+          <input value={name} onChange={e => setName(e.target.value)} maxLength={30} placeholder="Ej.: Anne" autoComplete="nickname"
+            style={{ width: "100%", boxSizing: "border-box", padding: "14px 15px", borderRadius: 14, background: "var(--card)", border: "1px solid var(--line)", color: "var(--ink)", fontSize: 16, outline: "none" }} />
+        </label>
+        <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.5, margin: "8px 0 0" }}>Tu nombre y tu foto los ve la gente que lee tus opiniones y tus amigos.</p>
+
+        <button className="tap btn primary" onClick={save} disabled={!ok || busy || !changed} style={{ marginTop: 22, opacity: ok && changed ? 1 : 0.55 }}>{busy ? "Guardando…" : "GUARDAR"}</button>
+      </div>
+    </div>
+  );
 }
