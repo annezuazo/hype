@@ -362,9 +362,10 @@ export function Perfil() {
     setBusy(true);
     const r = await setPublicName(name, photo !== avatar ? photo : undefined);
     setBusy(false);
-    if (r === "noavatar") notify({ title: "Nombre guardado", text: "La foto no: falta un paso en la base de datos (perfil-y-capitulos.sql).", ms: 7000 });
-    else if (r) { notify({ title: "Perfil guardado" }); back(); }
-    else notify({ title: "No se ha podido guardar", text: "Revisa la conexión y vuelve a probar." });
+    if (r === "taken") notify({ title: "Ese nombre ya está cogido", text: `Ya hay alguien que se llama «${name.trim()}». Prueba con otro.`, ms: 6000 });
+    else if (r === "noavatar") notify({ title: "Nombre guardado", text: "La foto no: falta un paso en la base de datos (perfil-y-capitulos.sql).", ms: 7000 });
+    else if (typeof r === "object") notify({ title: "No se ha podido guardar el nombre", text: r.error, ms: 9000 });
+    else { notify({ title: "Perfil guardado" }); back(); }
   };
   const shown = name.trim() || (user?.email?.split("@")[0] ?? "?");
 

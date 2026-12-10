@@ -77,13 +77,15 @@ function NameSetup() {
     e.preventDefault();
     if (!ok || busy) return;
     setBusy(true);
-    if (!(await setPublicName(name))) notify({ title: "No se ha podido", text: "Prueba otra vez en un momento." });
+    const r = await setPublicName(name);
+    if (r === "taken") notify({ title: "Ese nombre ya está cogido", text: `Ya hay alguien que se llama «${name.trim()}». Prueba con otro.`, ms: 6000 });
+    else if (typeof r === "object") notify({ title: "No se ha podido guardar el nombre", text: r.error, ms: 9000 });
     setBusy(false);
   };
   return (
     <form onSubmit={save} className="pad" style={{ display: "grid", gap: 14, paddingTop: 10 }}>
       <div className="h2" style={{ fontSize: 22 }}>¿Cómo te llamamos?</div>
-      <p className="muted" style={{ fontSize: 14, margin: 0 }}>Es el nombre con el que tus amigos te encontrarán, y el que verá la gente que lea tus opiniones. Puedes cambiarlo cuando quieras.</p>
+      <p className="muted" style={{ fontSize: 14, margin: 0 }}>Es el nombre con el que tus amigos te encontrarán, y el que verá la gente que lea tus opiniones. Tiene que ser solo tuyo. Puedes cambiarlo cuando quieras.</p>
       <label>
         <span className="label" style={{ display: "block", marginBottom: 8 }}>Tu nombre en HYPE</span>
         <input value={name} onChange={e => setName(e.target.value)} maxLength={30} placeholder="Ej.: Anne" autoComplete="nickname"

@@ -510,19 +510,35 @@ function useHypeState(showcase: boolean) {
 
   // ─── Perfil público y amigos ────────────────────────────────────────────
   /** Guarda tu nombre y, si lo pasas, tu foto (null = quitarla). "noavatar": el nombre sí, la foto no (falta el SQL) */
-  const setPublicName = useCallback(async (name: string, photo?: string | null): Promise<boolean | "noavatar"> => {
-    if (!cloud || !userId) return false;
+  /** Por qué no se ha podido guardar el nombre, en palabras normales */
+  const nameErrorText = (e: { code?: string; message?: string } | null): string => {
+    if (!e) return "Revisa la conexión y vuelve a probar.";
+    const m = `${e.code ?? ""} ${e.message ?? ""}`;
+    if (/JWT|expired|401|PGRST301/i.test(m)) return "Tu sesión ha caducado. Sal de tu cuenta, vuelve a entrar y prueba otra vez.";
+    if (/42P01|does not exist|PGRST205/i.test(m)) return "Falta un paso en Supabase: la tabla de nombres no existe (social.sql).";
+    if (/42501|row-level security|permission denied/i.test(m)) return "Supabase no deja guardar (permisos). Vuelve a pegar social.sql.";
+    if (/23514|check constraint/i.test(m)) return "El nombre tiene que tener entre 2 y 30 letras.";
+    return `Error de Supabase: ${e.message ?? e.code}`;
+  };
+  const setPublicName = useCallback(async (name: string, photo?: string | null): Promise<true | "noavatar" | "taken" | { error: string }> => {
+    if (!cloud || !userId) return { error: "No has entrado con tu cuenta." };
+    // Dos personas no pueden llamarse igual (nombres-unicos.sql)
+    const { data: free } = await cloud.rpc("name_available", { n: name.trim() });
+    if (free === false) return "taken";
     const hue = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
     const row: Record<string, unknown> = { id: userId, name: name.trim(), hue };
     if (photo !== undefined) row.avatar = photo;
     let { error } = await cloud.from("public_profiles").upsert(row);
-    let result: boolean | "noavatar" = !error;
+    if (error?.code === "23505") return "taken";
+    if (error) console.warn("HYPE nombre", error);
+    let result: true | "noavatar" | "taken" | { error: string } = error ? { error: nameErrorText(error) } : true;
     if (error && photo !== undefined) {
       delete row.avatar;
       ({ error } = await cloud.from("public_profiles").upsert(row));
-      result = error ? false : "noavatar";
+      result = error?.code === "23505" ? "taken" : error ? { error: nameErrorText(error) } : "noavatar";
     }
     if (!error) setPublicNameState(name.trim());
+    if (result === "taken") return result;
     if (result === true && photo !== undefined) setAvatarState(photo);
     return result;
   }, [cloud, userId, setAvatarState]);
@@ -556,6 +572,10 @@ function useHypeState(showcase: boolean) {
 
   const signUp = useCallback(async (email: string, password: string, name?: string): Promise<AuthResult> => {
     if (!cloud) return { ok: false };
+    if (name?.trim()) {
+      const { data: free } = await cloud.rpc("name_available", { n: name.trim() });
+      if (free === false) return { ok: false, message: `Ya hay alguien que se llama «${name.trim()}». Elige otro nombre.` };
+    }
     const { data, error } = await cloud.auth.signUp({ email, password, options: { emailRedirectTo: location.origin, data: name?.trim() ? { name: name.trim().slice(0, 30) } : undefined } });
     if (error) return { ok: false, message: authError(error.message) };
     if (data.user && data.user.identities?.length === 0) return { ok: false, message: "Ya hay una cuenta con ese correo. Entra con ella." };
