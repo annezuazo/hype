@@ -3,7 +3,7 @@ import { IMG, cleanProviders, details, providerLink } from "../api";
 import { useHype } from "../store";
 import type { Detail, Provider } from "../types";
 import { I, Poster, ProviderBadge } from "../components/ui";
-import { SeenCard } from "./Social";
+import { SeenCard, useHypeScore } from "./Social";
 
 function ProviderRow({ p, mine, href }: { p: Provider; mine: boolean; href?: string }) {
   const body = (
@@ -30,6 +30,8 @@ export function Detalle() {
   const { current, back, inRadar, addToRadar, removeFromRadar, myPlatforms, notify, showcase } = useHype();
   const [d, setD] = useState<Detail | null>(null);
   const [failed, setFailed] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const hype = useHypeScore(current, refresh);
 
   useEffect(() => {
     if (!current) return;
@@ -71,11 +73,20 @@ export function Detalle() {
             <div style={{ minWidth: 0, paddingBottom: 4 }}>
               <h1 className="h1" style={{ fontSize: 23, lineHeight: 1.08 }}>{m.title}</h1>
               <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>{meta}</div>
-              {typeof m.rating === "number" && m.rating > 0 && (
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 5, marginTop: 8, font: "800 13px var(--sans)" }}>
-                  <span style={{ width: 14, height: 14, display: "grid", color: "var(--flash)" }}>{I.star}</span>{m.rating.toFixed(1)}
-                </div>
-              )}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px", marginTop: 8 }}>
+                {typeof m.rating === "number" && m.rating > 0 && (
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 5, font: "800 13px var(--sans)" }} title="Nota de la crítica y el público en TMDB">
+                    <span style={{ width: 14, height: 14, display: "grid", color: "var(--flash)" }}>{I.star}</span>{m.rating.toFixed(1)}
+                  </div>
+                )}
+                {hype && (
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 5, font: "800 13px var(--sans)" }} aria-label={`Nota de la gente de HYPE: ${hype.score} sobre 10, ${hype.votes} notas`}>
+                    <span style={{ width: 14, height: 14, display: "grid", color: "var(--fire)" }}>{I.flame}</span>
+                    {hype.score.toFixed(1)}
+                    <span style={{ font: "700 11px var(--sans)", color: "var(--low)" }}>HYPE · {hype.votes}</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -85,7 +96,7 @@ export function Detalle() {
             <span style={{ width: 18, height: 18, display: "grid" }}>{saved ? I.check : I.flame}</span>
             {saved ? "En tu radar" : "Me da HYPE · Añadir al radar"}
           </button>
-          {!showcase && <SeenCard d={d} m={m} />}
+          {!showcase && <SeenCard d={d} m={m} onPublished={() => setRefresh(r => r + 1)} />}
 
           <h2 className="h2" style={{ margin: "26px 0 6px" }}>Dónde verla</h2>
           {!d && !failed ? (

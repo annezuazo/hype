@@ -103,10 +103,9 @@ Sin las variables de Supabase, la app sigue funcionando como antes (sin cuentas,
 - **Nota HYPE y Top 10:** ejecuta `supabase/ranking.sql`. En cada ficha sale la nota media de la gente (sobre 10) junto a la de TMDB, y en el inicio el Top 10 de pelis y series.
 - **Borrar mi cuenta:** en «Tú». Usa `api/delete-account.js` y borra todo (cascada en la base de datos).
 
-## Categorías y tienda
+## Categorías
 
-- **Categorías:** todas las de TMDB en `src/genres.ts` (ES/EUS/EN). En la app: "¿Qué vemos?" y Buscar. En la web: sección "Todas las categorías".
-- **Tienda (escaparate):** `/tienda`. Productos y precios en `src/landing/merch.tsx`. Los correos de "Avísame" se guardan en la tabla `merch_waitlist` (ejecuta `supabase/tienda.sql`). Para verlos: Supabase → Table Editor → merch_waitlist.
+- Todas las de TMDB en `src/genres.ts`. En la app: "¿Qué vemos?" y Buscar.
 
 ## Siguientes pasos
 

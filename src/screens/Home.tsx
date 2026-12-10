@@ -1,4 +1,5 @@
 import { CATEGORIES, catGenres, type Category } from "../genres";
+import { TopHype } from "./Social";
 import { useEffect, useRef, useState } from "react";
 import { discover, search, trending } from "../api";
 import { keyOf, useHype } from "../store";
@@ -62,6 +63,8 @@ export function Inicio() {
             {mine ? <div className="hrow">{mine.map(m => <MediaCard key={keyOf(m)} m={m} width={118} />)}</div> : <SkelRow />}
           </Section>
         )}
+
+        <TopHype />
 
         <Section title="Lo que más hype da esta semana">
           {trend ? <div className="hrow">{trend.slice(0, 20).map(m => <MediaCard key={keyOf(m)} m={m} width={radar.length ? 118 : 150} />)}</div> : <SkelRow width={150} />}
@@ -177,7 +180,7 @@ export function Buscar() {
       <form className="pad" role="search" onSubmit={e => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }} style={{ flexShrink: 0, marginBottom: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "13px 14px", borderRadius: 16, background: "var(--card)", border: "1px solid var(--line)" }}>
           <span style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.search}</span>
-          <input autoFocus={!browse} value={q} onChange={e => setQ(e.target.value)} placeholder="Series, pelis…" aria-label="Buscar series y pelis" enterKeyHint="search"
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Series, pelis…" aria-label="Buscar series y pelis" enterKeyHint="search"
             style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", fontSize: 16, color: "var(--ink)" }} />
           {q && <button type="button" className="tap" onClick={() => setQ("")} aria-label="Borrar" style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.close}</button>}
         </div>
@@ -200,9 +203,9 @@ export function Buscar() {
             <Explorar c={browseCat} type={browse.type} setType={t => setBrowse({ key: browseCat.key, type: t })} onClose={() => setBrowse(null)} />
           ) : <>
             <div className="label pad" style={{ marginBottom: 10 }}>Categorías</div>
-            <div className="pad" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 22 }}>
+            <div className="hrow chips-row" style={{ gap: 8, marginBottom: 20 }}>
               {CATEGORIES.map(c => (
-                <button key={c.key} className="tap chip" onClick={() => setBrowse({ key: c.key, type: c.tv ? "tv" : "movie" })}>{c.es}</button>
+                <button key={c.key} className="tap chip" onClick={() => setBrowse({ key: c.key, type: c.tv ? "tv" : "movie" })} style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{c.es}</button>
               ))}
             </div>
             <div className="label pad" style={{ marginBottom: 10 }}>Tendencias</div>

@@ -70,6 +70,8 @@ input, button { font: inherit; color: inherit; }
 
 .hrow { display: flex; gap: 12px; overflow-x: auto; padding: 4px 20px 6px; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .hrow > * { scroll-snap-align: start; }
+.chips-row { scroll-snap-type: none; }
+.hrow::-webkit-scrollbar { display: none; }
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; padding: 0 20px; }
 .card-title { font: 700 12.5px/1.25 var(--sans); margin-top: 7px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card-sub { font: 500 11px var(--sans); color: var(--low); margin-top: 2px; }

@@ -78,7 +78,7 @@ function NameSetup() {
 
 // ─── En la ficha: "La he visto" + tu opinión ─────────────────────────────────
 
-export function SeenCard({ d, m }: { d: Detail | null; m: Media }) {
+export function SeenCard({ d, m, onPublished }: { d: Detail | null; m: Media; onPublished?: () => void }) {
   const { watched, markWatched, unmarkWatched, saveOpinion, isCloud, user, notify, go } = useHype();
   const w = watched[keyOf(m)];
   const [rating, setRating] = useState(w?.rating ?? 0);
@@ -86,16 +86,18 @@ export function SeenCard({ d, m }: { d: Detail | null; m: Media }) {
   const [body, setBody] = useState(w?.body ?? "");
   const [spoiler, setSpoiler] = useState(w?.spoiler ?? false);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(!w?.rating);
   const published = !!w?.rating && w.rating === rating && (w.body ?? "") === body.trim() && w.spoiler === spoiler && w.reactions.join() === reactions.join();
   const social = isCloud && !!user;
 
-  useEffect(() => { setRating(w?.rating ?? 0); setReactions(w?.reactions ?? []); setBody(w?.body ?? ""); setSpoiler(w?.spoiler ?? false); }, [keyOf(m)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setRating(w?.rating ?? 0); setReactions(w?.reactions ?? []); setBody(w?.body ?? ""); setSpoiler(w?.spoiler ?? false); setEditing(!w?.rating); }, [keyOf(m)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const publish = async () => {
     if (!rating || busy) return;
     setBusy(true);
     const ok = await saveOpinion(m, { rating, reactions, body, spoiler });
     setBusy(false);
+    if (ok) { setEditing(false); onPublished?.(); }
     notify(ok ? { title: social ? "¡Publicada!" : "Guardada", text: social ? "Tu opinión ya la pueden leer los demás." : "Tu opinión se ha guardado en este móvil." } : { title: "No se ha podido", text: "Revisa la conexión y vuelve a probar." });
   };
 
@@ -108,7 +110,21 @@ export function SeenCard({ d, m }: { d: Detail | null; m: Media }) {
         {w ? "La he visto" : "¿La has visto? Márcala"}
       </button>
 
-      {w && (
+      {w && w.rating && !editing && (
+        <div style={{ display: "grid", gap: 8, padding: "14px 16px", borderRadius: 18, background: "var(--card)", border: "1px solid var(--line)" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span className="label">Tu nota</span>
+              <Flames n={w.rating} size={16} />
+            </span>
+            <button className="tap" onClick={() => setEditing(true)} style={{ minHeight: 36, padding: "0 4px", font: "800 13px var(--sans)", color: "var(--fire-2)" }}>Editar</button>
+          </div>
+          {w.reactions.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{w.reactions.map(x => <span key={x} style={{ padding: "4px 9px", borderRadius: 999, background: "rgba(255,90,31,.14)", color: "#ffb98a", font: "700 11.5px var(--sans)" }}>{x}</span>)}</div>}
+          {w.body && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: "var(--mid)", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{w.spoiler ? "⚠︎ Con spoilers · " : ""}«{w.body}»</p>}
+        </div>
+      )}
+
+      {w && editing && (
         <div style={{ display: "grid", gap: 14, padding: 16, borderRadius: 20, background: "var(--card)", border: "1px solid var(--line)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
             <span style={{ font: "800 15px var(--display)", letterSpacing: "-.02em" }}>¿Qué te ha parecido?</span>
@@ -145,6 +161,7 @@ export function SeenCard({ d, m }: { d: Detail | null; m: Media }) {
               {busy ? "…" : published ? "Publicada ✓" : social ? "Publicar" : "Guardar"}
             </button>
           </div>
+          {w.rating && <button className="tap" onClick={() => { setRating(w.rating ?? 0); setReactions(w.reactions); setBody(w.body ?? ""); setSpoiler(w.spoiler); setEditing(false); }} style={{ justifySelf: "center", minHeight: 36, font: "700 12.5px var(--sans)", color: "var(--low)" }}>Cancelar</button>}
           {!social && <div className="muted" style={{ fontSize: 12 }}>Sin cuenta, tu opinión solo se guarda en este móvil.</div>}
         </div>
       )}
@@ -564,4 +581,77 @@ export function Amigos() {
       </div>
     </div>
   );
+}
+
+// ─── Top 10 de la gente (en el inicio) ───────────────────────────────────────
+
+type TopRow = { tmdb_id: number; title: string; year: string | null; poster: string | null; score: number; votes: number };
+
+export function TopHype() {
+  const { cloud, user, open, showcase } = useHype();
+  const [type, setType] = useState<"movie" | "tv">("movie");
+  const [data, setData] = useState<Record<string, TopRow[]>>({});
+  useEffect(() => {
+    if (!cloud || !user || showcase) return;
+    Promise.all((["movie", "tv"] as const).map(t => cloud.rpc("hype_top", { p_type: t, p_limit: 10 })))
+      .then(([a, b]) => {
+        const movie = (a.data as TopRow[]) ?? [], tv = (b.data as TopRow[]) ?? [];
+        setData({ movie, tv });
+        if (!movie.length && tv.length) setType("tv");
+      })
+      .catch(() => setData({ movie: [], tv: [] }));
+  }, [cloud, user, showcase]);
+  if (!cloud || !user || showcase) return null;
+  const movie = data.movie ?? [], tv = data.tv ?? [];
+  if (data.movie && !movie.length && !tv.length) return null;
+  const list = type === "movie" ? movie : tv;
+  return (
+    <section style={{ marginBottom: 26 }}>
+      <div className="pad" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
+        <h2 className="h2" style={{ margin: 0 }}>Top 10 HYPE</h2>
+        <div role="group" aria-label="Pelis o series" style={{ display: "flex", gap: 6 }}>
+          {([["movie", "Pelis"], ["tv", "Series"]] as const).map(([k, l]) => <button key={k} className={`tap chip${type === k ? " on" : ""}`} aria-pressed={type === k} onClick={() => setType(k)} style={{ padding: "7px 12px", fontSize: 12.5 }}>{l}</button>)}
+        </div>
+      </div>
+      <div className="muted pad" style={{ fontSize: 12.5, marginTop: -6, marginBottom: 12 }}>Según las notas de la gente de HYPE</div>
+      {!data.movie ? <SkelTop /> : list.length === 0 ? (
+        <div className="pad muted" style={{ fontSize: 13.5 }}>Aún no hay {type === "movie" ? "pelis" : "series"} con nota. ¡Marca lo que ves y puntúalo!</div>
+      ) : (
+        <div className="hrow" style={{ gap: 6 }}>
+          {list.map((r, i) => (
+            <button key={r.tmdb_id} className="tap" onClick={() => open({ id: r.tmdb_id, type, title: r.title, year: r.year ?? undefined, poster: r.poster })}
+              style={{ display: "flex", alignItems: "flex-end", flexShrink: 0, color: "var(--ink)", textAlign: "left" }} aria-label={`${i + 1}. ${r.title}, ${String(r.score).replace(".", ",")} sobre 10`}>
+              <span aria-hidden style={{ font: "900 88px/0.8 var(--display)", letterSpacing: "-.08em", color: "transparent", WebkitTextStroke: "2px rgba(255,243,236,.35)", marginRight: -14, zIndex: 0 }}>{i + 1}</span>
+              <span style={{ width: 104, position: "relative", zIndex: 1 }}>
+                <Poster m={{ id: r.tmdb_id, title: r.title, poster: r.poster }} width={104} />
+                <span style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 6, font: "800 12px var(--sans)" }}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden><path d={FLAME} fill="var(--fire)" /></svg>
+                  {Number(r.score).toFixed(1)}
+                  <span className="muted" style={{ fontWeight: 600 }}>· {r.votes}</span>
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+function SkelTop() {
+  return <div className="hrow">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="skel" style={{ width: 120, aspectRatio: "2 / 3", flexShrink: 0 }} />)}</div>;
+}
+
+/** Nota media de la gente de HYPE sobre 10 */
+export function useHypeScore(m: { id: number; type: "movie" | "tv" } | null, refresh: number) {
+  const { cloud, user, showcase } = useHype();
+  const [s, setS] = useState<{ score: number; votes: number } | null>(null);
+  useEffect(() => {
+    setS(null);
+    if (!cloud || !user || !m || showcase) return;
+    cloud.rpc("hype_score", { p_type: m.type, p_id: m.id }).then(({ data }) => {
+      const row = Array.isArray(data) ? data[0] : data;
+      setS(row && row.votes ? { score: Number(row.score), votes: row.votes } : null);
+    });
+  }, [cloud, user, m?.id, m?.type, refresh, showcase]); // eslint-disable-line react-hooks/exhaustive-deps
+  return s;
 }

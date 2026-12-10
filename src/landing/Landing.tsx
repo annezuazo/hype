@@ -2,14 +2,11 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import QRCode from "qrcode";
 import { Embers, I, Logo, Poster, ProviderBadge } from "../components/ui";
 import { cleanProviders, details, discover, isDemo, providerLink, trending, whereToWatch } from "../api";
-import type { Detail, Media, MediaType, Provider } from "../types";
+import type { Detail, Media, Provider } from "../types";
 import { shuffle } from "../util";
 import { TEXTS, initialLang, type Key, type Lang } from "./i18n";
-import { CATEGORIES, catGenres } from "../genres";
-import { Garment, PRODUCTS, euros } from "./merch";
 import { QUIET, tilt, useReveal, useScrollProgress } from "./effects";
 import "./landing.css";
-import "./shop.css";
 
 /** Muro de pósters reales detrás del inicio, moviéndose despacio */
 function PosterWall() {
@@ -173,80 +170,6 @@ function Tonight({ t }: { t: (k: Key) => string }) {
   );
 }
 
-/** Todas las categorías, con lo que más se ve ahora en cada una */
-function Categorias({ t, lang }: { t: (k: Key) => string; lang: Lang }) {
-  const [cat, setCat] = useState("thriller");
-  const [type, setType] = useState<MediaType>("movie");
-  const [cache, setCache] = useState<Record<string, Media[]>>({});
-  const c = CATEGORIES.find(x => x.key === cat)!;
-  const genres = catGenres(c, type);
-  const key = `${cat}-${type}`;
-
-  useEffect(() => {
-    if (!genres || cache[key]) return;
-    discover({ type, genres })
-      .then(r => setCache(x => ({ ...x, [key]: r.filter(m => m.poster || isDemo()).slice(0, 12) })))
-      .catch(() => setCache(x => ({ ...x, [key]: [] })));
-  }, [key, genres, cache, type]);
-
-  const pick = (k: string) => {
-    const n = CATEGORIES.find(x => x.key === k)!;
-    setCat(k);
-    if (!catGenres(n, type)) setType(type === "movie" ? "tv" : "movie");
-  };
-  const list = cache[key];
-
-  return (
-    <div className="hl-cats">
-      <div className="hl-cats-bar" role="group" aria-label={t("nav.cat")}>
-        {CATEGORIES.map(x => <button key={x.key} type="button" className={`hl-mood${x.key === cat ? " on" : ""}`} aria-pressed={x.key === cat} onClick={() => pick(x.key)}>{x[lang]}</button>)}
-      </div>
-      <div className="hl-cats-type" role="group">
-        {(["movie", "tv"] as MediaType[]).map(ty => (
-          <button key={ty} type="button" className={`hl-mood${type === ty ? " on" : ""}`} aria-pressed={type === ty} disabled={!catGenres(c, ty)} onClick={() => setType(ty)}>
-            {ty === "movie" ? t("c.pelis") : t("c.series")}
-          </button>
-        ))}
-      </div>
-      <div className="hl-cats-grid" aria-live="polite">
-        {list
-          ? list.map((m, i) => (
-            <figure key={`${key}-${m.id}`} style={{ animationDelay: `${i * 40}ms` }}>
-              <Poster m={m} width={180} />
-              <figcaption>{m.title}<small>{m.year}{m.rating ? ` · ★ ${m.rating.toFixed(1)}` : ""}</small></figcaption>
-            </figure>
-          ))
-          : Array.from({ length: 12 }).map((_, i) => <div key={i} className="skel" style={{ aspectRatio: "2 / 3", borderRadius: 14 }} />)}
-      </div>
-      <small className="hl-note">{isDemo() ? t("q.nota") : t("w.real")}</small>
-    </div>
-  );
-}
-
-/** Adelanto de la tienda */
-function StoreTeaser({ t, lang }: { t: (k: Key) => string; lang: Lang }) {
-  const picks = [PRODUCTS[0], PRODUCTS[1], PRODUCTS[3]];
-  return (
-    <div className="hl-store">
-      <div>
-        <span className="sh-kicker">{t("t.kicker")}</span>
-        <h2 className="hl-h2" style={{ marginTop: 14 }}>{t("t.titulo")}<span className="hl-dot">.</span></h2>
-        <p className="hl-lead">{t("t.desc")}</p>
-        <a className="hl-btn hl-btn-fire" href="/tienda" style={{ marginTop: 30 }}>{t("t.ver")}<span className="hl-ico arrow">{I.arrow}</span></a>
-      </div>
-      <div className="hl-store-grid">
-        {picks.map((p, i) => (
-          <a key={p.id} className="hl-store-item" href="/tienda" onPointerMove={tilt.move} onPointerLeave={tilt.leave}>
-            <Garment p={p} color={p.colors[i === 2 ? 1 : 0]} />
-            <b>{p.name[lang]}</b>
-            <small>{euros(p.price, lang)}</small>
-          </a>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function Qr({ label }: { label: string }) {
   const [svg, setSvg] = useState("");
   const url = location.origin;
@@ -288,8 +211,6 @@ export function Landing() {
           <nav className="hl-nav" aria-label="Secciones">
             <a href="#como">{t("nav.como")}</a>
             <a href="#quevemos">{t("nav.que")}</a>
-            <a href="#categorias">{t("nav.cat")}</a>
-            <a href="/tienda">{t("nav.tienda")}</a>
             <a href="#descarga">{t("nav.desc")}</a>
           </nav>
           <div className="hl-lang" role="group" aria-label="Idioma / Hizkuntza / Language">
@@ -339,19 +260,7 @@ export function Landing() {
           <Tonight t={t} />
         </section>
 
-        {/* 5. Todas las categorías */}
-        <section className="hl-block hl-revela" id="categorias">
-          <Title>{t("c.titulo")}</Title>
-          <p className="hl-lead">{t("c.desc")}</p>
-          <Categorias t={t} lang={lang} />
-        </section>
-
-        {/* 6. Tienda */}
-        <section className="hl-block hl-revela" id="tienda">
-          <StoreTeaser t={t} lang={lang} />
-        </section>
-
-        {/* 7. Descárgala */}
+        {/* 5. Descárgala */}
         <section className="hl-block hl-revela" id="descarga">
           <Title>{t("d.titulo")}</Title>
           <div className="hl-cards">

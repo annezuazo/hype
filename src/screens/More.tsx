@@ -28,7 +28,6 @@ export function QueVemos() {
   const [type, setType] = useState<MediaType>("tv");
   const [mood, setMood] = useState<string | null>(null);
   const [cat, setCat] = useState<string | null>(null);
-  const [allCats, setAllCats] = useState(false);
   const [time, setTime] = useState(0);
   const [onlyMine, setOnlyMine] = useState(myPlatforms.length > 0);
   const [ideas, setIdeas] = useState<Media[] | null>(null);
@@ -112,11 +111,10 @@ export function QueVemos() {
         </div>
 
         <div className="label" style={{ margin: "22px 0 10px" }}>O elige categoría</div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          {(allCats ? catFor(type) : catFor(type).slice(0, 8)).map(c => (
-            <button key={c.key} className={`tap chip${cat === c.key ? " on" : ""}`} aria-pressed={cat === c.key} onClick={() => { setCat(cat === c.key ? null : c.key); setMood(null); }}>{c.es}</button>
+        <div className="hrow chips-row" style={{ gap: 8, margin: "0 -20px" }}>
+          {catFor(type).map(c => (
+            <button key={c.key} className={`tap chip${cat === c.key ? " on" : ""}`} aria-pressed={cat === c.key} onClick={() => { setCat(cat === c.key ? null : c.key); setMood(null); }} style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{c.es}</button>
           ))}
-          {!allCats && <button className="tap chip" onClick={() => setAllCats(true)} style={{ color: "var(--fire-2)" }}>Ver todas ({catFor(type).length})</button>}
         </div>
 
         {type === "movie" && (
