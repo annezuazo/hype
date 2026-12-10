@@ -8,6 +8,7 @@ import { shuffle } from "../util";
 import { Banner, I, Logo, ProviderBadge } from "../components/ui";
 import { SCREENS } from "../HypeApp";
 import { CATEGORIES, catByKey, catFor, catGenres } from "../genres";
+import { useFriends } from "../components/People";
 import { Avatar, OpinionesPreview, SeenCard, TopHype, useHypeScore } from "../screens/Social";
 import { AddToList, PlanButton } from "../screens/Listas";
 import { PorDondeVas } from "../screens/Capitulos";
@@ -124,7 +125,7 @@ const MOODS = [
   { key: "familia", label: "Con peques", color: "#db2777", movie: [16, 10751], tv: [16, 10762] },
 ];
 function DeskQueVemos() {
-  const { myPlatforms, platformNames, cloud, user, go } = useHype();
+  const { myPlatforms, platformNames } = useHype();
   const hv = useHover();
   const [solo, setSolo] = useState(false);
   const [kind, setKind] = useState<"any" | MediaType>("tv");
@@ -150,24 +151,7 @@ function DeskQueVemos() {
     return () => clearTimeout(t);
   }, [solo, kind, mood, cats, plats, seed]);
 
-  if (!solo) {
-    const group = !!cloud && !!user;
-    return (
-      <div className="d-page d-pad" style={{ paddingTop: 110 }}>
-        <h1 className="d-h1">¿Qué vemos hoy?</h1>
-        <p className="d-sub">¿Con quién lo ves?</p>
-        <div className="d-choose">
-          <button className="tap" onClick={() => setSolo(true)} style={{ background: "radial-gradient(120% 90% at 15% 0%, rgba(255,122,47,.55), #1d1411 70%)" }}>
-            <span className="d-choose-icon">{I.user}</span><b>Solo yo</b><span>Dime de qué humor estás y te doy ideas de tus plataformas.</span>
-          </button>
-          <button className="tap" onClick={() => go(group ? "noche-crear" : "cuenta")} style={{ background: "radial-gradient(120% 90% at 15% 0%, rgba(124,58,237,.55), #1d1411 70%)" }}>
-            <span className="d-choose-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="9" cy="8.5" r="3.2" /><circle cx="17" cy="9.5" r="2.6" /><path d="M2.5 20c.9-3.2 3.4-5 6.5-5s5.6 1.8 6.5 5" /><path d="M15.5 14.6c2.6-.3 4.9 1.2 5.8 4.4" /></svg></span>
-            <b>En grupo</b><span>{group ? "En pareja, en familia o con la cuadrilla: deslizáis a la vez y os decimos en cuál coincidís." : "Necesitas una cuenta para elegir en grupo."}</span>
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (!solo) return <Chooser onSolo={() => setSolo(true)} />;
   const catList = kind === "any" ? CATEGORIES : catFor(kind);
   return (
     <div className="d-page d-pad" style={{ paddingTop: 100 }}>
@@ -197,6 +181,51 @@ function DeskQueVemos() {
         </section>
       </div>
       {hv.h && <Preview h={hv.h} close={() => hv.setH(null)} />}
+    </div>
+  );
+}
+
+/** Primera pantalla de «¿Qué vemos?» en el ordenador: dos mitades a pantalla completa */
+function Chooser({ onSolo }: { onSolo: () => void }) {
+  const { cloud, user, go, myPlatforms } = useHype();
+  const friends = useFriends();
+  const [wall, setWall] = useState<Media[]>([]);
+  const [groups, setGroups] = useState<{ id: string; name: string; members: string[] }[]>([]);
+  useEffect(() => {
+    (myPlatforms.length ? discover({ type: "tv", providers: myPlatforms }) : trending("all")).then(r => setWall(r.filter(m => m.poster).slice(0, 12))).catch(() => {});
+    cloud?.from("friend_groups").select("id,name,members").order("created_at").then(({ data }) => setGroups((data as any[]) ?? []));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const group = !!cloud && !!user;
+  const startGroup = (sel?: string[]) => { if (sel) sessionStorage.setItem("hype:noche-sel", JSON.stringify(sel)); go(group ? "noche-crear" : "cuenta"); };
+  const F = friends ?? [];
+  return (
+    <div className="d-split2">
+      <button className="tap d-half solo" onClick={onSolo}>
+        <div className="d-wall" aria-hidden>{wall.map(m => <img key={keyOf(m)} src={IMG(m.poster, "w342") ?? undefined} alt="" />)}</div>
+        <div className="d-half-in">
+          <span className="d-kicker">Para ti</span>
+          <b>Solo yo</b>
+          <span className="d-half-text">Dime de qué humor estás y qué te apetece, y te enseño ideas de tus plataformas al momento.</span>
+          <span className="d-btn light">Elegir yo →</span>
+        </div>
+      </button>
+      <div className="d-half group" role="button" tabIndex={0} onClick={() => startGroup()} onKeyDown={e => e.key === "Enter" && startGroup()}>
+        <div className="d-faces" aria-hidden style={{ ["--n" as string]: Math.min(7, F.length || 5) } as React.CSSProperties}>
+          {F.slice(0, 7).map((f, i) => <span key={f.id} style={{ ["--i" as string]: i } as React.CSSProperties}><Avatar name={f.name} hue={f.hue} src={f.avatar} size={84} /></span>)}
+          {!F.length && [0, 1, 2, 3, 4].map(i => <span key={i} style={{ ["--i" as string]: i } as React.CSSProperties}><span className="d-face-ph" /></span>)}
+        </div>
+        <div className="d-half-in">
+          <span className="d-kicker">Esta noche</span>
+          <b>En grupo</b>
+          <span className="d-half-text">{group ? "En pareja, en familia o con la cuadrilla: cada uno desliza en su móvil u ordenador y os decimos en cuál coincidís." : "Necesitas una cuenta para elegir en grupo."}</span>
+          {groups.length > 0 && (
+            <span className="d-quick" onClick={e => e.stopPropagation()}>
+              {groups.map(g => <button key={g.id} className="tap chip" onClick={() => startGroup(g.members)}>{g.name}</button>)}
+            </span>
+          )}
+          <span className="d-btn fire">Montar la noche →</span>
+        </div>
+      </div>
     </div>
   );
 }

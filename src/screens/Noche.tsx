@@ -52,13 +52,20 @@ export function NocheCrear() {
   const { cloud, user, platformNames, notify, setNightId, go } = useHype();
   const friends = useFriends();
   const [groups, setGroups] = useState<{ id: string; name: string; members: string[] }[] | null>(null);
-  const [sel, setSel] = useState<string[]>([]);
+  const [sel, setSel] = useState<string[]>(() => { try { const v = JSON.parse(sessionStorage.getItem("hype:noche-sel") || "[]"); sessionStorage.removeItem("hype:noche-sel"); return Array.isArray(v) ? v : []; } catch { return []; } });
   const [kind, setKind] = useState<"any" | MediaType>("any");
   const [common, setCommon] = useState<number[] | null>(null);
   const [save, setSave] = useState(false);
   const [gname, setGname] = useState("");
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
+  const [editG, setEditG] = useState(false);
+  const delGroup = async (id: string, name: string) => {
+    if (!cloud || !confirm(`¿Borrar el grupo «${name}»? La gente sigue siendo tu amiga; solo se borra el grupo.`)) return;
+    setGroups(gs => (gs ?? []).filter(g => g.id !== id));
+    const { error } = await cloud.from("friend_groups").delete().eq("id", id);
+    notify(error ? { title: "No se ha podido borrar" } : { title: "Grupo borrado" });
+  };
 
   useEffect(() => {
     if (!cloud) return;
@@ -91,14 +98,19 @@ export function NocheCrear() {
         {missing && <p className="muted" style={{ fontSize: 13.5, margin: "0 0 14px" }}>{MISSING}</p>}
         {!!groups?.length && (
           <>
-            <div className="label" style={{ marginBottom: 10 }}>Tus grupos</div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
+              <span className="label">Tus grupos</span>
+              <button className="tap" onClick={() => setEditG(v => !v)} style={{ minHeight: 32, font: "800 12.5px var(--sans)", color: "var(--fire-2)" }}>{editG ? "Listo" : "Editar"}</button>
+            </div>
             <div className="hrow chips-row" style={{ gap: 8, margin: "0 -20px 18px" }}>
               {groups.map(g => {
                 const on = g.members.length === sel.length && g.members.every(m => sel.includes(m));
                 return (
-                  <button key={g.id} className={`tap chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => setSel(on ? [] : g.members)} style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 8, paddingLeft: 8 }}>
+                  <button key={g.id} className={`tap chip${on && !editG ? " on" : ""}`} aria-pressed={on} onClick={() => (editG ? delGroup(g.id, g.name) : setSel(on ? [] : g.members))} aria-label={editG ? `Borrar el grupo ${g.name}` : g.name}
+                    style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 8, paddingLeft: 8, ...(editG ? { borderColor: "#ff5a6e", color: "#ff8a98" } : {}) }}>
                     <span style={{ display: "flex" }}>{g.members.slice(0, 3).map((m, i) => <span key={m} style={{ marginLeft: i ? -8 : 0 }}><Avatar name={P.get(m)?.name ?? "?"} hue={P.get(m)?.hue ?? 20} src={P.get(m)?.avatar} size={22} /></span>)}</span>
                     {g.name}
+                    {editG && <span aria-hidden style={{ width: 12, height: 12, display: "grid" }}>{I.close}</span>}
                   </button>
                 );
               })}

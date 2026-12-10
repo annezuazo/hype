@@ -227,8 +227,18 @@ export function DeskListas() {
         </form>
         {lists === null ? [0, 1, 2].map(i => <div key={i} className="skel" style={{ height: 300, borderRadius: 22 }} />) : lists.map(l => {
           const others = l.list_members.map(m => m.user_id).filter(x => x !== user.id);
+          const mine = l.owner === user.id;
+          const del = async (e: React.MouseEvent) => {
+            e.stopPropagation();
+            if (!window.confirm(mine ? `¿Borrar «${l.name}»? Se borrará para todos los que están en ella.` : `¿Salir de «${l.name}»?`)) return;
+            const { error } = mine ? await cloud.from("lists").delete().eq("id", l.id) : await cloud.from("list_members").delete().eq("list_id", l.id).eq("user_id", user.id);
+            notify(error ? { title: "No se ha podido" } : { title: mine ? "Lista borrada" : "Has salido de la lista" });
+            load();
+          };
           return (
-            <button key={l.id} className="tap d-listcard" onClick={() => { setListId(l.id); go("lista"); }}>
+            <div key={l.id} className="d-hoverx" style={{ display: "grid" }}>
+            <span role="button" tabIndex={0} className="tap d-x" onClick={del} onKeyDown={e => e.key === "Enter" && del(e as unknown as React.MouseEvent)} aria-label={mine ? `Borrar ${l.name}` : `Salir de ${l.name}`} title={mine ? "Borrar la lista" : "Salir de la lista"} style={{ top: 12, right: 12, zIndex: 3 }}><span style={{ width: 14, height: 14, display: "grid" }}>{I.close}</span></span>
+            <button className="tap d-listcard" onClick={() => { setListId(l.id); go("lista"); }}>
               <div className="d-collage">{[0, 1, 2, 3].map(k => { const it = l.list_items[k]; return it ? <Poster key={k} m={{ id: it.tmdb_id, title: "", poster: it.poster }} /> : <span key={k} style={{ background: "var(--raised)", borderRadius: 10 }} />; })}</div>
               <b>{l.name}</b>
               <span className="muted" style={{ fontSize: 13 }}>{l.list_items.length} título{l.list_items.length === 1 ? "" : "s"} · {l.list_items.filter(i => !i.watched).length} pendientes</span>
@@ -237,6 +247,7 @@ export function DeskListas() {
                 <span style={{ font: "700 12.5px var(--sans)", color: others.length ? "var(--fire-2)" : "var(--low)" }}>{others.length ? `Con ${others.map(o => P.get(o)?.name ?? "alguien").slice(0, 2).join(" y ")}${others.length > 2 ? ` y ${others.length - 2} más` : ""}` : "Solo tú"}</span>
               </span>
             </button>
+            </div>
           );
         })}
       </div>
@@ -311,6 +322,13 @@ export function DeskLista() {
             ) : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Te elegimos una de las pendientes al azar.</p>}
             <button className="tap d-btn fire" disabled={!pend.length} onClick={() => setPick(pend[Math.floor(Math.random() * pend.length)])} style={{ justifyContent: "center" }}><span style={{ width: 18, height: 18, display: "grid" }}>{I.dice}</span>{pick ? "Otra al azar" : "Elegir una al azar"}</button>
           </div>
+          <button className="tap" onClick={async () => {
+            const mine = list.owner === user.id;
+            if (!window.confirm(mine ? `¿Borrar «${list.name}»? Se borrará para todos los que están en ella.` : `¿Salir de «${list.name}»?`)) return;
+            const { error } = mine ? await cloud.from("lists").delete().eq("id", list.id) : await cloud.from("list_members").delete().eq("list_id", list.id).eq("user_id", user.id);
+            if (error) { notify({ title: "No se ha podido" }); return; }
+            notify({ title: mine ? "Lista borrada" : "Has salido de la lista" }); back();
+          }} style={{ minHeight: 40, color: "#ff8a98", font: "700 13.5px var(--sans)" }}>{list.owner === user.id ? "Borrar la lista" : "Salir de la lista"}</button>
         </aside>
         <section>
           <div className="d-filters" style={{ marginTop: 0 }}>
@@ -451,6 +469,14 @@ export function DeskTu() {
     return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, c]) => ({ n, pct: Math.round((c / total) * 100) }));
   }, [items]);
   const friends = useFriends();
+  const [groups, setGroups] = useState<{ id: string; name: string; members: string[] }[]>([]);
+  useEffect(() => { cloud?.from("friend_groups").select("id,name,members").order("created_at").then(({ data }) => setGroups((data as any[]) ?? [])); }, [cloud]);
+  const delGroup = async (g: { id: string; name: string }) => {
+    if (!cloud || !window.confirm(`¿Borrar el grupo «${g.name}»? Solo se borra el grupo, no tus amigos.`)) return;
+    setGroups(gs => gs.filter(x => x.id !== g.id));
+    const { error } = await cloud.from("friend_groups").delete().eq("id", g.id);
+    notify(error ? { title: "No se ha podido borrar" } : { title: "Grupo borrado" });
+  };
   const [q, setQ] = useState("");
   const found = usePeopleSearch(q);
   // Avisos y cuenta
@@ -534,6 +560,20 @@ export function DeskTu() {
                   <button className="tap d-btn ghost sm" onClick={() => go("match")} style={{ flex: 1, justifyContent: "center" }}>Tu match</button>
                 </div>
               </div>
+              {groups.length > 0 && (
+                <div className="d-box" style={{ gridColumn: "1 / -1" }}>
+                  <div className="d-box-head"><h3 className="d-h3">Tus grupos</h3><span className="muted" style={{ fontSize: 12.5 }}>Para «Esta noche», con un toque</span></div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                    {groups.map(g => (
+                      <span key={g.id} className="chip" style={{ display: "inline-flex", alignItems: "center", gap: 8, paddingRight: 8 }}>
+                        <span style={{ display: "flex" }}>{g.members.slice(0, 3).map((m, i) => { const p = friends?.find(f => f.id === m); return <span key={m} style={{ marginLeft: i ? -8 : 0 }}><Avatar name={p?.name ?? "?"} hue={p?.hue ?? 20} src={p?.avatar} size={22} /></span>; })}</span>
+                        {g.name}
+                        <button className="tap" onClick={() => delGroup(g)} aria-label={`Borrar el grupo ${g.name}`} title="Borrar el grupo" style={{ width: 22, height: 22, borderRadius: "50%", display: "grid", placeItems: "center", color: "#ff8a98" }}><span style={{ width: 12, height: 12, display: "grid" }}>{I.close}</span></button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="d-box">
                 <div className="d-box-head"><h3 className="d-h3">A quién sigues</h3><button className="tap d-link" onClick={() => go("amigos")}>Lo último de tus amigos</button></div>
                 {friends === null ? <div className="skel" style={{ height: 120 }} /> : !friends.length ? <p className="muted" style={{ margin: 0 }}>Aún no sigues a nadie. Búscales a la izquierda.</p> : friends.map(p => (

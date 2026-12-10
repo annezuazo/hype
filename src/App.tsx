@@ -3,8 +3,16 @@ import { HypeProvider } from "./store";
 import { HypeApp } from "./HypeApp";
 
 // La web de presentación solo se descarga en el ordenador
-const DesktopApp = lazy(() => import("./desktop/DesktopApp").then(m => ({ default: m.DesktopApp })));
-const Landing = lazy(() => import("./landing/Landing").then(m => ({ default: m.Landing })));
+// Si tras subir una versión nueva el navegador pide un archivo que ya no existe, recargamos una vez
+function load<T>(f: () => Promise<T>): () => Promise<T> {
+  return () => f().catch(err => {
+    const k = "hype:recarga";
+    if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, "1"); location.reload(); return new Promise<T>(() => {}); }
+    throw err;
+  }).then(r => { sessionStorage.removeItem("hype:recarga"); return r; });
+}
+const DesktopApp = lazy(load(() => import("./desktop/DesktopApp").then(m => ({ default: m.DesktopApp }))));
+const Landing = lazy(load(() => import("./landing/Landing").then(m => ({ default: m.Landing }))));
 
 // En el móvil (o instalada) la app ocupa toda la pantalla.
 // En el ordenador: "/" es la web de presentación y "/app" la app dentro de un marco de móvil.
