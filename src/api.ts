@@ -113,7 +113,7 @@ export async function search(query: string): Promise<Media[]> {
 export async function details(type: MediaType, id: number): Promise<Detail> {
   const d = await tmdb(`${type}/${id}`, { append_to_response: "watch/providers,credits,videos", include_video_language: "es,en,null" });
   const vids: any[] = (d.videos?.results ?? []).filter((v: any) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"));
-  const rank = (v: any) => (v.type === "Trailer" ? 0 : 2) + (v.iso_639_1 === "es" ? 0 : 1) + (v.official ? 0 : 0.5);
+  const rank = (v: any) => (v.iso_639_1 === "es" ? (v.iso_3166_1 === "ES" ? 0 : 2) : 6) + (v.type === "Trailer" ? 0 : 1) + (v.official ? 0 : 0.5);
   const trailer = vids.sort((a, b) => rank(a) - rank(b))[0]?.key;
   const base = toMedia({ ...d, media_type: type }) as Media;
   return {
@@ -181,11 +181,22 @@ const SEARCH: [RegExp, (q: string) => string][] = [
   [/hbo|^max$/i, q => `https://play.hbomax.com/search?q=${q}`],
   [/filmin/i, q => `https://www.filmin.es/busqueda?q=${q}`],
 ];
+// Las que no tienen buscador por enlace: abrimos la plataforma
+const HOME: [RegExp, string][] = [
+  [/movistar/i, "https://ver.movistarplus.es/"],
+  [/skyshowtime/i, "https://www.skyshowtime.com/es"],
+  [/atres/i, "https://www.atresplayer.com/"],
+  [/rtve/i, "https://www.rtve.es/play/"],
+  [/rakuten/i, "https://www.rakuten.tv/es"],
+  [/pluto/i, "https://pluto.tv/es"],
+  [/mubi/i, "https://mubi.com/es"],
+  [/crunchyroll/i, "https://www.crunchyroll.com/es"],
+];
 /** Si abrimos la plataforma con el título buscado (true) o la página con todas las opciones (false) */
 export const opensSearch = (p: Provider) => SEARCH.some(([r]) => r.test(p.name));
 
 export function providerLink(p: Provider, title: string, fallback?: string): string | undefined {
   const hit = SEARCH.find(([r]) => r.test(p.name));
   if (hit) return hit[1](encodeURIComponent(title));
-  return fallback;
+  return fallback ?? HOME.find(([r]) => r.test(p.name))?.[1];
 }

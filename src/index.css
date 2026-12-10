@@ -161,3 +161,7 @@ input, button { font: inherit; color: inherit; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .trailer-in { animation: rise .35s cubic-bezier(.2, .8, .2, 1) both; }
+/* Tráiler de fondo en la ficha */
+.hero-video { position: absolute; inset: 0; overflow: hidden; pointer-events: none; animation: hero-video 1.2s 1.4s ease both; }
+.hero-video iframe { position: absolute; top: 50%; left: 50%; width: 190%; aspect-ratio: 16 / 9; transform: translate(-50%, -50%); border: 0; opacity: .75; }
+@keyframes hero-video { from { opacity: 0; } }

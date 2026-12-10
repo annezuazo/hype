@@ -33,10 +33,9 @@ function Llamas({ n }: { n?: number }) {
 
 export function Tu() {
   const h = useHype();
-  const { myPlatforms, platformNames, go, open, resetAll, notify, isCloud, user, cloud, accessToken, watched, publicName, deleteAccount, following, resetPassword, avatar, removeOpinion } = h;
+  const { myPlatforms, platformNames, go, open, resetAll, notify, isCloud, user, cloud, accessToken, watched, publicName, deleteAccount, following, resetPassword, avatar } = h;
   const [, setLogosTick] = useState(0);
   useEffect(() => { if (myPlatforms.length && !hasLogos(myPlatforms)) loadPlatforms().then(() => setLogosTick(t => t + 1)).catch(() => {}); }, [myPlatforms]);
-  const [delKey, setDelKey] = useState<string | null>(null);
   const items = useMemo(() => Object.values(watched).sort((a, b) => b.at - a.at), [watched]);
   const reviews = items.filter(w => w.rating);
   const name = publicName ?? (user?.email ? user.email.split("@")[0] : "Tú");
@@ -184,34 +183,6 @@ export function Tu() {
               </button>
             ))}
           </div>
-        )}
-
-        {/* Opiniones */}
-        {reviews.length > 0 && (
-          <>
-            <SectionTitle>Tus últimas opiniones</SectionTitle>
-            <div style={{ display: "grid", gap: 10 }}>
-              {reviews.slice(0, 3).map(w => {
-                const k = keyOf(w), asking = delKey === k;
-                return (
-                  <div key={k} style={{ ...box, display: "grid" }}>
-                    <button className="tap" onClick={() => open({ id: w.id, type: w.type, title: w.title, year: w.year, poster: w.poster })} style={{ padding: "14px 16px 6px", display: "grid", gap: 6, textAlign: "left", color: "var(--ink)" }}>
-                      <span style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><b style={{ font: "800 14px var(--sans)" }}>{w.title}</b><Llamas n={w.rating} /></span>
-                      {w.body && <span style={{ fontSize: 13.5, lineHeight: 1.45, color: "var(--mid)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>«{w.body}»</span>}
-                    </button>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 16px 6px" }}>
-                      <span className="muted" style={{ font: "700 12px var(--sans)" }}>{w.reactions.slice(0, 2).join(" · ") || (w.type === "movie" ? "Peli" : "Serie")}</span>
-                      <button className="tap" onClick={async () => {
-                        if (!asking) { setDelKey(k); setTimeout(() => setDelKey(x => (x === k ? null : x)), 4000); return; }
-                        setDelKey(null);
-                        notify((await removeOpinion(w)) ? { title: "Opinión borrada" } : { title: "No se ha podido borrar" });
-                      }} style={{ minHeight: 36, padding: "0 2px", font: "800 12.5px var(--sans)", color: asking ? "#ff8a98" : "var(--low)" }}>{asking ? "¿Seguro? Toca otra vez" : "Borrar"}</button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </>
         )}
 
         {/* Gente */}

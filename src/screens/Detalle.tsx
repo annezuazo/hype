@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { IMG, cleanProviders, details, opensSearch, providerLink } from "../api";
-import { useHype } from "../store";
+import { useEffect, useRef, useState } from "react";
+import { IMG, cleanProviders, details, providerLink } from "../api";
+import { keyOf, useHype } from "../store";
 import type { Detail, Provider } from "../types";
 import { I, Poster, ProviderBadge } from "../components/ui";
 import { SeenCard, useHypeScore } from "./Social";
@@ -28,19 +28,35 @@ function ProviderRow({ p, mine, href }: { p: Provider; mine: boolean; href?: str
 }
 
 export function Detalle() {
-  const { current, back, inRadar, addToRadar, removeFromRadar, myPlatforms, notify, showcase } = useHype();
+  const { current, back, inRadar, addToRadar, removeFromRadar, myPlatforms, notify, showcase, watched } = useHype();
   const [d, setD] = useState<Detail | null>(null);
   const [failed, setFailed] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const [trailer, setTrailer] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [sound, setSound] = useState(false);
+  const video = useRef<HTMLIFrameElement>(null);
+  const quiet = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const hype = useHypeScore(current, refresh);
 
   useEffect(() => {
     if (!current) return;
     setD(null);
-    setTrailer(false);
+    setPlaying(false);
+    setSound(false);
     details(current.type, current.id).then(setD).catch(() => setFailed(true));
   }, [current]);
+
+  useEffect(() => {
+    if (!d?.trailer || showcase || quiet) return;
+    const t = setTimeout(() => setPlaying(true), 1200);
+    return () => clearTimeout(t);
+  }, [d?.trailer, showcase, quiet]);
+  const toggleSound = () => {
+    const on = !sound;
+    video.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: on ? "unMute" : "mute", args: [] }), "*");
+    if (on) video.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "setVolume", args: [80] }), "*");
+    setSound(on);
+  };
 
   if (!current) return null;
   const m = d ?? current;
@@ -62,8 +78,9 @@ export function Detalle() {
 
   const stream = showcase ? cleanProviders(d?.where.stream ?? []) : d?.where.stream ?? [];
   const sortedStream = [...stream].sort((a, b) => Number(myPlatforms.includes(b.id)) - Number(myPlatforms.includes(a.id)));
-  const watchOn = showcase ? null : sortedStream.find(p => myPlatforms.includes(p.id)) ?? null;
-  const linkFor = (p: Provider) => providerLink(p, m.title, d?.where.link);
+  const seen = !showcase && !!watched[keyOf(m)];
+  // En la web, como siempre; en la app, nunca mandamos a TMDB
+  const linkFor = (p: Provider) => (showcase ? providerLink(p, m.title, d?.where.link) : providerLink(p, m.title));
   const extra = [...(d?.where.rent ?? []), ...(d?.where.buy ?? [])].filter((p, i, arr) => arr.findIndex(x => x.id === p.id) === i && !stream.some(s => s.id === p.id));
 
   return (
@@ -71,12 +88,23 @@ export function Detalle() {
       <div className="scroll">
         <div style={{ position: "relative", minHeight: 230 }}>
           {backdrop && <img src={backdrop} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.55 }} />}
-          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(18,12,10,.2), var(--bg) 92%)" }} />
           <button className="tap icon-btn" onClick={back} aria-label="Volver" style={{ position: "absolute", top: 12, left: 12, background: "rgba(18,12,10,.6)", border: 0, zIndex: 2 }}>{I.back}</button>
-          {!showcase && d?.trailer && (
-            <button className="tap" onClick={() => setTrailer(true)} style={{ position: "absolute", top: 12, right: 12, zIndex: 2, display: "inline-flex", alignItems: "center", gap: 8, minHeight: 40, padding: "0 14px 0 10px", borderRadius: 999, background: "rgba(18,12,10,.66)", color: "#fff", font: "800 13px var(--sans)", backdropFilter: "blur(8px)" }}>
-              <span style={{ width: 24, height: 24, borderRadius: "50%", background: "var(--flame-deep)", display: "grid", placeItems: "center" }}><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden><path d="M2 1l7 4-7 4z" fill="#fff" /></svg></span>
-              Ver tráiler
+          {playing && d?.trailer && (
+            <div aria-hidden className="hero-video">
+              <iframe ref={video} tabIndex={-1} title={`Tráiler de ${m.title}`}
+                src={`https://www.youtube-nocookie.com/embed/${d.trailer}?autoplay=1&mute=1&controls=0&loop=1&playlist=${d.trailer}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&disablekb=1&enablejsapi=1&hl=es&cc_lang_pref=es&origin=${encodeURIComponent(location.origin)}`}
+                allow="autoplay; encrypted-media" />
+            </div>
+          )}
+          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(18,12,10,.15), rgba(18,12,10,.1) 40%, var(--bg) 94%)", pointerEvents: "none" }} />
+          {playing && (
+            <button className="tap" onClick={toggleSound} aria-label={sound ? "Quitar el sonido del tráiler" : "Poner el sonido del tráiler"} aria-pressed={sound}
+              style={{ position: "absolute", top: 12, right: 12, zIndex: 2, display: "inline-flex", alignItems: "center", gap: 7, minHeight: 40, padding: "0 13px 0 11px", borderRadius: 999, background: "rgba(18,12,10,.66)", color: "#fff", font: "800 12.5px var(--sans)", backdropFilter: "blur(8px)" }}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" />
+                {sound ? <><path d="M16.5 8.5a5 5 0 0 1 0 7" /><path d="M19 6a8.5 8.5 0 0 1 0 12" /></> : <><path d="M17 9l5 5" /><path d="M22 9l-5 5" /></>}
+              </svg>
+              Tráiler
             </button>
           )}
           <div style={{ position: "relative", display: "flex", gap: 16, alignItems: "flex-end", padding: "70px 20px 0" }}>
@@ -103,21 +131,12 @@ export function Detalle() {
         </div>
 
         <div className="pad" style={{ marginTop: 18 }}>
-          {watchOn && (
-            <a href={linkFor(watchOn)} target="_blank" rel="noopener noreferrer" className="tap" style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", marginBottom: 10, borderRadius: 18, background: "var(--flame-deep)", color: "#fff", textDecoration: "none" }}>
-              <ProviderBadge p={watchOn} size={38} />
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: "block", font: "800 16px var(--sans)" }}>Ver en {watchOn.name} <span aria-hidden>↗</span></span>
-                <span style={{ display: "block", font: "600 12px var(--sans)", opacity: 0.88, marginTop: 2 }}>{opensSearch(watchOn) ? `Se abre ${watchOn.name} con «${m.title}» ya buscada` : "Te llevamos directo a donde verla"}</span>
-              </span>
-            </a>
-          )}
-          <button className={`tap btn ${saved ? "ghost" : "primary"}`} onClick={toggle} aria-pressed={saved}>
+          {!seen && <button className={`tap btn ${saved ? "ghost" : "primary"}`} onClick={toggle} aria-pressed={saved}>
             <span style={{ width: 18, height: 18, display: "grid" }}>{saved ? I.check : I.flame}</span>
             {saved ? "En tu radar" : "Me da HYPE · Añadir al radar"}
-          </button>
+          </button>}
           {!showcase && <SeenCard d={d} m={m} onPublished={() => setRefresh(r => r + 1)} />}
-          {!showcase && d && d.type === "tv" && (d.seasonList?.length ?? 0) > 0 && <PorDondeVas d={d} />}
+          {!showcase && !seen && d && d.type === "tv" && (d.seasonList?.length ?? 0) > 0 && <PorDondeVas d={d} />}
 
           <h2 className="h2" style={{ margin: "26px 0 6px" }}>Dónde verla</h2>
           {!d && !failed ? (
@@ -138,7 +157,7 @@ export function Detalle() {
           )}
           <div style={{ marginTop: 10, font: "500 11.5px var(--sans)", color: "var(--low)" }}>
             Disponibilidad en España: JustWatch
-            {d?.where.link && <> · <a href={d.where.link} target="_blank" rel="noopener noreferrer" style={{ color: "var(--fire-2)" }}>ver todas las opciones</a></>}
+            {showcase && d?.where.link && <> · <a href={d.where.link} target="_blank" rel="noopener noreferrer" style={{ color: "var(--fire-2)" }}>ver todas las opciones</a></>}
           </div>
 
           {d && d.genres.length > 0 && (
@@ -154,19 +173,6 @@ export function Detalle() {
           {failed && <div className="muted" style={{ padding: "20px 0" }}>No hemos podido cargar la ficha. Revisa la conexión.</div>}
         </div>
       </div>
-      {trailer && d?.trailer && (
-        <div role="dialog" aria-modal="true" aria-label={`Tráiler de ${m.title}`} onClick={() => setTrailer(false)}
-          style={{ position: "absolute", inset: 0, zIndex: 50, background: "rgba(8,5,4,.92)", display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 0 40px" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 16px 12px" }}>
-            <span style={{ font: "800 15px var(--display)", letterSpacing: "-.02em" }}>{m.title}</span>
-            <button className="tap icon-btn" onClick={() => setTrailer(false)} aria-label="Cerrar tráiler" style={{ border: 0, background: "rgba(255,243,236,.1)" }}>{I.close}</button>
-          </div>
-          <div className="trailer-in" onClick={e => e.stopPropagation()} style={{ position: "relative", width: "100%", aspectRatio: "16 / 9", background: "#000" }}>
-            <iframe src={`https://www.youtube-nocookie.com/embed/${d.trailer}?autoplay=1&playsinline=1&rel=0&modestbranding=1`} title={`Tráiler de ${m.title}`}
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} />
-          </div>
-        </div>
-      )}
     </div>
   );
 }
