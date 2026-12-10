@@ -100,6 +100,7 @@ Sin las variables de Supabase, la app sigue funcionando como antes (sin cuentas,
 - **Tu match:** gente con gustos parecidos (lo que os ha gustado a los dos y lo que tenéis a la vez en el radar).
 - **Amigos:** a quién sigues, lo último que han opinado y planes (lo que tenéis a la vez en el radar).
 - **Privacidad:** lo visto sin nota solo lo ves tú; las opiniones con llamas y tu nombre los ve la gente con cuenta.
+- **Nota HYPE y Top 10:** ejecuta `supabase/ranking.sql`. En cada ficha sale la nota media de la gente (sobre 10) junto a la de TMDB, y en el inicio el Top 10 de pelis y series.
 - **Borrar mi cuenta:** en «Tú». Usa `api/delete-account.js` y borra todo (cascada en la base de datos).
 
 ## Categorías y tienda
