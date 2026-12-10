@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { IMG, discover, whereToWatch } from "../api";
+import { IMG, discover, trending, whereToWatch } from "../api";
 import { keyOf, useHype } from "../store";
 import type { Media, MediaType, Provider } from "../types";
 import { shuffle } from "../util";
 import { CATEGORIES, catByKey, catFor, catGenres } from "../genres";
 import { DemoNote, Header, I, Poster, ProviderBadge } from "../components/ui";
 import { radarStatus } from "./Home";
+import { useFriends } from "../components/People";
+import { Avatar } from "./Social";
 
 // ─── ¿Qué vemos? ────────────────────────────────────────────────────────────
 
@@ -32,6 +34,11 @@ function Step({ n, title, hint }: { n: number; title: string; hint?: string }) {
 export function QueVemos() {
   const { myPlatforms, platformNames, open, inRadar, addToRadar, go, cloud, user } = useHype();
   const [solo, setSolo] = useState(false);
+  const friends = useFriends();
+  const [wall, setWall] = useState<Media[]>([]);
+  useEffect(() => {
+    (myPlatforms.length ? discover({ type: "tv", providers: myPlatforms }) : trending("all")).then(r => setWall(r.filter(m => m.poster).slice(0, 9))).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [kind, setKind] = useState<Kind>("tv");
   const [mood, setMood] = useState<string | null>(null);
   const [cats, setCats] = useState<string[]>([]);
@@ -160,13 +167,14 @@ export function QueVemos() {
 
   // ─── Primero: ¿con quién lo ves? ──────────────────────────────────────────
   if (!solo) {
-    const big = (title: string, text: string, bg: string, icon: React.ReactNode, onClick: () => void, faces?: React.ReactNode) => (
-      <button className="tap a-rise" onClick={onClick} style={{ flex: 1, minHeight: 0, borderRadius: 28, padding: 22, display: "flex", flexDirection: "column", justifyContent: "space-between", textAlign: "left", color: "var(--ink)", background: bg, border: "1px solid var(--line)" }}>
-        <span style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+    const big = (title: string, text: string, bg: string, icon: React.ReactNode, onClick: () => void, faces?: React.ReactNode, art?: React.ReactNode) => (
+      <button className="tap a-rise qv-half" onClick={onClick} style={{ flex: 1, minHeight: 0, borderRadius: 28, padding: 22, display: "flex", flexDirection: "column", justifyContent: "space-between", textAlign: "left", color: "var(--ink)", background: bg, border: "1px solid var(--line)", position: "relative", overflow: "hidden" }}>
+        {art}
+        <span style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", position: "relative", zIndex: 1 }}>
           <span style={{ width: 52, height: 52, borderRadius: 16, display: "grid", placeItems: "center", background: "rgba(255,243,236,.12)" }}><span style={{ width: 26, height: 26, display: "grid" }}>{icon}</span></span>
           {faces}
         </span>
-        <span>
+        <span style={{ position: "relative", zIndex: 1 }}>
           <span style={{ display: "block", font: "900 30px/1 var(--display)", letterSpacing: "-.05em" }}>{title}</span>
           <span style={{ display: "block", fontSize: 14, color: "var(--mid)", marginTop: 8, lineHeight: 1.4 }}>{text}</span>
         </span>
@@ -180,10 +188,14 @@ export function QueVemos() {
         <div className="pad" style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: 14, paddingBottom: 18 }}>
           <p style={{ margin: "0 0 2px", font: "800 22px/1.15 var(--display)", letterSpacing: "-.04em" }}>¿Con quién lo ves?</p>
           {big("Solo yo", "Dime de qué humor estás y te doy ideas de tus plataformas.", "radial-gradient(120% 90% at 15% 0%, rgba(255,122,47,.55), #1d1411 70%)",
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="12" cy="8" r="3.6" /><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4" /></svg>, () => setSolo(true))}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="12" cy="8" r="3.6" /><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4" /></svg>, () => setSolo(true), undefined,
+            wall.length > 0 && <><div className="qv-wall" aria-hidden>{wall.map(m => <img key={keyOf(m)} src={IMG(m.poster, "w185") ?? undefined} alt="" />)}</div><div className="qv-shade solo" aria-hidden /></>)}
           {big("En grupo", group ? "En pareja, en familia o con la cuadrilla: deslizáis a la vez y os decimos en cuál coincidís." : "Necesitas una cuenta para elegir en grupo.", "radial-gradient(120% 90% at 15% 0%, rgba(124,58,237,.55), #1d1411 70%)",
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="9" cy="8.5" r="3.2" /><circle cx="17" cy="9.5" r="2.6" /><path d="M2.5 20c.9-3.2 3.4-5 6.5-5s5.6 1.8 6.5 5" /><path d="M15.5 14.6c2.6-.3 4.9 1.2 5.8 4.4" /></svg>,
-            () => (group ? go("noche-crear") : go("cuenta")))}
+            () => (group ? go("noche-crear") : go("cuenta")), undefined,
+            <><div className="qv-faces" aria-hidden style={{ ["--n" as string]: Math.min(5, friends?.length || 4) } as React.CSSProperties}>
+              {(friends?.length ? friends.slice(0, 5) : [null, null, null, null]).map((f, i) => <span key={f?.id ?? i} style={{ ["--i" as string]: i } as React.CSSProperties}>{f ? <Avatar name={f.name} hue={f.hue} src={f.avatar} size={58} /> : <span className="qv-face-ph" />}</span>)}
+            </div><div className="qv-shade group" aria-hidden /></>)}
         </div>
       </div>
     );

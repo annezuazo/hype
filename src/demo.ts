@@ -71,7 +71,7 @@ export function demoResponse(path: string, params: Record<string, string | numbe
   if ((m = path.match(/^trending\/(all|movie|tv)\//))) {
     return { results: FX.filter(f => m![1] === "all" || f.t === m![1]).map(raw) };
   }
-  if (path.startsWith("search/")) {
+  if (path.startsWith("search/") && path !== "search/person") {
     const q = norm(String(params.query ?? ""));
     return { results: FX.filter(f => norm(f.title).includes(q) || norm(f.overview).includes(q)).map(raw) };
   }
@@ -84,7 +84,7 @@ export function demoResponse(path: string, params: Record<string, string | numbe
     if (!f) return {};
     return {
       ...raw(f), genres: f.genres.map(g => ({ id: g, name: GENRES[g] ?? "" })), runtime: f.runtime, number_of_seasons: f.seasons,
-      credits: { cast: f.cast.map(name => ({ name })) }, "watch/providers": { results: providers(f) },
+      credits: { cast: f.cast.map((name, i) => ({ name, id: name === "Irati Lasa" ? 7001 : name === "Bruno Céspedes" ? 7002 : 7100 + f.id % 97 * 10 + i })) }, "watch/providers": { results: providers(f) },
       ...(f.t === "tv" && f.id % 4 === 1 ? {
         next_episode_to_air: { season_number: f.seasons, episode_number: 3, air_date: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10), name: "Pleamar" },
         last_episode_to_air: { season_number: f.seasons, episode_number: 2, air_date: new Date(Date.now() - 864e5).toISOString().slice(0, 10), name: "Bajamar" },
@@ -96,6 +96,18 @@ export function demoResponse(path: string, params: Record<string, string | numbe
   if ((m = path.match(/^tv\/(\d+)\/season\/(\d+)$/))) {
     const names = ["El comienzo", "Mar de fondo", "Lo que no se dice", "Resaca", "La otra orilla", "Marea alta", "Sin vuelta atrás", "Final"];
     return { episodes: names.map((name, i) => ({ episode_number: i + 1, name, runtime: 44 + (i % 3) * 4, air_date: "2025-01-10" })) };
+  }
+  if ((m = path.match(/^(movie|tv)\/(\d+)\/recommendations$/))) {
+    return { results: FX.filter(f => f.id !== Number(m![2])).slice(0, 8).map(raw) };
+  }
+  if (path === "search/person") {
+    const q = norm(String(params.query ?? ""));
+    const people = [{ id: 7001, name: "Irati Lasa", known_for_department: "Acting", popularity: 9, known_for: [{ name: "Mareas" }] }, { id: 7002, name: "Bruno Céspedes", known_for_department: "Acting", popularity: 7, known_for: [{ name: "Mareas" }] }];
+    return { results: people.filter(p => norm(p.name).includes(q)) };
+  }
+  if ((m = path.match(/^person\/(\d+)$/))) {
+    return { id: Number(m[1]), name: Number(m[1]) === 7001 ? "Irati Lasa" : "Bruno Céspedes", biography: "Actriz vasca conocida por sus papeles en series de misterio.", birthday: "1994-03-02", place_of_birth: "Donostia", known_for_department: "Acting",
+      combined_credits: { cast: FX.slice(0, 6).map(f => ({ ...raw(f), media_type: f.t, vote_count: 100 })), crew: [] } };
   }
   if (path.startsWith("watch/providers/")) {
     return { results: PROVIDERS.map((p, i) => ({ ...p, display_priorities: { ES: i } })) };

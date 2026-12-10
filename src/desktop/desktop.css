@@ -208,3 +208,11 @@
 .d-face-ph { display: block; width: 84px; height: 84px; border-radius: 50%; background: linear-gradient(135deg, #3b2a6a, #1d1411); }
 .d-quick { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .d-wall, .d-half-in, .d-faces > span { transition: none; } }
+.d-filterbtn { display: flex; align-items: center; gap: 10px; padding: 0 22px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); color: var(--ink); font: 800 15px var(--sans); }
+.d-filterbtn[data-on="true"] { background: var(--ink); color: var(--bg); }
+.d-filterpop { position: absolute; z-index: 21; top: calc(100% + 10px); right: 0; width: 460px; height: auto !important; max-height: min(640px, calc(100vh - 220px)); border-radius: 22px; border: 1px solid var(--line); box-shadow: 0 30px 70px rgba(0,0,0,.7); animation: d-pop .2s ease both; }
+.d-people { margin: 22px -20px 0; }
+.d-plink { color: var(--mid); font: inherit; text-decoration: underline; text-decoration-color: rgba(255,243,236,.25); text-underline-offset: 3px; }
+.d-plink:hover { color: var(--fire-2); }
+.d-parecidas section { margin-left: 0 !important; margin-right: 0 !important; }
+.d-parecidas .pad, .d-parecidas .hrow { padding-left: 0; padding-right: 0; }

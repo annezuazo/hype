@@ -413,7 +413,7 @@ export function Wrapped() {
   const s = useMemo(() => wrappedStats(Object.values(watched)), [watched]);
   const [page, setPage] = useState(0);
   const [paused, setPaused] = useState(false);
-  const pages = 4;
+  const pages = 5;
   const hours = useCountUp(page === 0 ? s.hours : 0);
   const december = new Date().getMonth() === 11;
   const name = publicName ?? (user?.email ? user.email.split("@")[0] : "Yo");
@@ -437,6 +437,7 @@ export function Wrapped() {
   const bg = [
     "linear-gradient(160deg, #ff8a3d 0%, #e94a0e 38%, #d81f58 72%, #5a0f2c 100%)",
     "radial-gradient(420px 360px at 100% 0%, rgba(31,111,139,.55), transparent 70%), var(--bg)",
+    "radial-gradient(460px 380px at 50% 100%, rgba(255,210,63,.28), transparent 70%), var(--bg)",
     "radial-gradient(460px 380px at 0% 100%, rgba(255,90,31,.35), transparent 70%), var(--bg)",
     "var(--bg)",
   ][page];
@@ -444,7 +445,7 @@ export function Wrapped() {
   return (
     <div className="screen wr" style={{ background: bg, transition: "background .5s", position: "relative", overflow: "hidden" }}>
       {/* Llamas que flotan de fondo */}
-      {page < 3 && (
+      {page < 4 && (
         <div aria-hidden className="wr-flames">
           {[0, 1, 2, 3, 4].map(i => (
             <svg key={i} viewBox="0 0 24 24" style={{ left: `${8 + i * 21}%`, width: 26 + (i % 3) * 18, animationDelay: `${i * 1.3}s`, animationDuration: `${7 + (i % 3) * 2}s` }}><path d={FLAME} fill="currentColor" /></svg>
@@ -513,7 +514,30 @@ export function Wrapped() {
             </ol>
           </>
         )}
-        {page === 2 && (
+        {page === 2 && (() => {
+          const months = Array.from({ length: 12 }, (_, m) => Object.values(watched).filter(x => { const d = new Date(x.at); return d.getFullYear() === s.year && d.getMonth() === m; }));
+          const top = Math.max(1, ...months.map(x => x.length));
+          const best = months.reduce((bi, x, i) => (x.length > months[bi].length ? i : bi), 0);
+          const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+          const MESL = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+          const hoursBest = Math.round(months[best].reduce((a, x) => a + (x.minutes || 0), 0) / 60);
+          return (
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+              <p className="wr-in" style={{ ...d(0), margin: 0, font: "700 17px var(--sans)", color: "var(--mid)" }}>Tu año, mes a mes</p>
+              <h1 className="wr-pop" style={{ ...d(1), margin: "6px 0 0", font: "900 40px/1 var(--display)", letterSpacing: "-.05em" }}>Tu mes fue <span style={{ color: "var(--flash)" }}>{MESL[best]}</span></h1>
+              <p className="wr-in" style={{ ...d(2), margin: "10px 0 0", fontSize: 15, color: "var(--mid)" }}>{months[best].length} título{months[best].length === 1 ? "" : "s"}{hoursBest ? ` · ${hoursBest} horas` : ""}. Ese mes no hubo quien te sacara del sofá.</p>
+              <div role="img" aria-label="Títulos vistos cada mes" style={{ display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 6, alignItems: "end", height: 180, marginTop: 28 }}>
+                {months.map((x, m) => (
+                  <div key={m} style={{ display: "grid", gap: 6, alignItems: "end", height: "100%" }}>
+                    <div className="wr-bar-v" style={{ ...d(3 + m * 0.4), height: `${Math.max(4, (x.length / top) * 100)}%`, borderRadius: 6, background: m === best ? "var(--flame)" : "rgba(255,243,236,.18)" }} />
+                    <span style={{ font: "700 10px var(--sans)", textAlign: "center", color: m === best ? "var(--ink)" : "var(--low)" }}>{MES[m]}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+        {page === 3 && (
           <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
             <p className="wr-in" style={{ ...d(0), margin: "0 0 14px", font: "700 17px var(--sans)", color: "var(--mid)" }}>Este año has sido…</p>
             <div className="wr-pop" style={{ ...d(1), padding: "24px 22px", borderRadius: 28, background: "var(--flash)", color: "var(--on-flash)" }}>
@@ -531,11 +555,11 @@ export function Wrapped() {
             </div>
           </div>
         )}
-        {page === 3 && <WrappedShare s={s} name={name} onBusy={setPaused} />}
+        {page === 4 && <WrappedShare s={s} name={name} onBusy={setPaused} />}
       </div>
 
       {/* Toca a la izquierda para volver, a la derecha para seguir; mantén pulsado para pausar */}
-      {page < 3 && (
+      {page < 4 && (
         <>
           <button aria-label="Anterior" onClick={prev} onPointerDown={() => setPaused(true)} onPointerUp={() => setPaused(false)} onPointerLeave={() => setPaused(false)}
             style={{ position: "absolute", left: 0, top: 90, bottom: 0, width: "30%", background: "transparent", border: 0, zIndex: 2 }} />
@@ -543,7 +567,7 @@ export function Wrapped() {
             style={{ position: "absolute", right: 0, top: 90, bottom: 0, width: "70%", background: "transparent", border: 0, zIndex: 2 }} />
         </>
       )}
-      {page === 3 && <button aria-label="Anterior" onClick={prev} style={{ position: "absolute", left: 0, top: 90, height: 120, width: "22%", background: "transparent", border: 0, zIndex: 2 }} />}
+      {page === 4 && <button aria-label="Anterior" onClick={prev} style={{ position: "absolute", left: 0, top: 90, height: 120, width: "22%", background: "transparent", border: 0, zIndex: 2 }} />}
     </div>
   );
 }

@@ -11,7 +11,7 @@ const TAGS: Record<AgendaItem["kind"], string> = { capitulo: "Nuevo capítulo", 
 // ─── Calendario de estrenos ─────────────────────────────────────────────────
 
 export function Calendario() {
-  const { radar, progress, watched, open, myPlatforms } = useHype();
+  const { radar, progress, watched, open, myPlatforms, hasReminder, toggleReminder, notify } = useHype();
   const [tabSel, setTab] = useState<"mio" | "todo">("mio");
   const [mine, setMine] = useState<AgendaItem[] | null>(null);
   const [all, setAll] = useState<AgendaItem[] | null>(null);
@@ -65,17 +65,28 @@ export function Calendario() {
         ) : groups.map(g => (
           <section key={g.date} style={{ marginBottom: 14 }}>
             <h2 className="label" style={{ margin: "6px 0 8px", color: g.date === today() ? "var(--fire-2)" : undefined }}>{dayLabel(g.date)}</h2>
-            {g.items.map(i => (
-              <button key={`${i.media.type}-${i.media.id}-${i.label}`} className="tap" onClick={() => open({ ...i.media })}
-                style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "8px 0", borderTop: "1px solid var(--line)", color: "var(--ink)", textAlign: "left" }}>
-                <span style={{ width: 44, flexShrink: 0 }}><Poster m={i.media} width={44} /></span>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: "block", font: "800 14.5px var(--sans)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.media.title}</span>
-                  <span className="muted" style={{ display: "block", fontSize: 12.5, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.label}{i.name && i.kind === "capitulo" ? ` · «${i.name}»` : ""}</span>
-                </span>
-                <span style={{ padding: "4px 8px", borderRadius: 7, font: "800 10.5px var(--sans)", whiteSpace: "nowrap", background: i.out ? "var(--flash)" : "var(--raised)", color: i.out ? "var(--on-flash)" : "var(--mid)" }}>{i.out ? "Ya está" : TAGS[i.kind]}</span>
-              </button>
-            ))}
+            {g.items.map(i => {
+              const on = hasReminder(i.media, i.date);
+              return (
+                <div key={`${i.media.type}-${i.media.id}-${i.label}`} style={{ display: "flex", alignItems: "center", gap: 10, borderTop: "1px solid var(--line)" }}>
+                  <button className="tap" onClick={() => open({ ...i.media })} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, padding: "8px 0", color: "var(--ink)", textAlign: "left" }}>
+                    <span style={{ width: 44, flexShrink: 0 }}><Poster m={i.media} width={44} /></span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: "block", font: "800 14.5px var(--sans)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.media.title}</span>
+                      <span className="muted" style={{ display: "block", fontSize: 12.5, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.label}{i.name && i.kind === "capitulo" ? ` · «${i.name}»` : ""}</span>
+                    </span>
+                    <span style={{ padding: "4px 8px", borderRadius: 7, font: "800 10.5px var(--sans)", whiteSpace: "nowrap", background: i.out ? "var(--flash)" : "var(--raised)", color: i.out ? "var(--on-flash)" : "var(--mid)" }}>{i.out ? "Ya está" : TAGS[i.kind]}</span>
+                  </button>
+                  {!i.out && (
+                    <button className="tap" aria-pressed={on} aria-label={on ? `Quitar el recordatorio de ${i.media.title}` : `Recuérdame ${i.media.title}`} title={on ? "Te lo recordaremos" : "Recuérdamelo"}
+                      onClick={async () => { const now = await toggleReminder({ ...i.media, date: i.date, label: i.label }); notify(now ? { title: "Te lo recordamos", text: `${dayLabel(i.date)} te llega un aviso.` } : { title: "Recordatorio quitado" }); }}
+                      style={{ width: 36, height: 36, flexShrink: 0, borderRadius: "50%", display: "grid", placeItems: "center", background: on ? "var(--flash)" : "transparent", color: on ? "var(--on-flash)" : "var(--low)", border: on ? 0 : "1px solid var(--line)" }}>
+                      <span style={{ width: 16, height: 16, display: "grid" }}>{I.bell}</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </section>
         ))}
       </div>

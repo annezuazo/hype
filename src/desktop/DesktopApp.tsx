@@ -14,6 +14,7 @@ import { AddToList, PlanButton } from "../screens/Listas";
 import { PorDondeVas } from "../screens/Capitulos";
 import { ProviderRow } from "../screens/Detalle";
 import { radarStatus } from "../screens/Home";
+import { Parecidas, RemindButton, useBecause } from "../screens/Descubrir";
 import "./desktop.css";
 import { Card, Modal, Preview, Row, Skel, SoundBtn, Trailer, useHover, useWatchOn } from "./common";
 import { DeskBuscar, DeskEstrenos, DeskLista, DeskListas, DeskRadar, DeskTu, InboxPop } from "./pages";
@@ -57,6 +58,7 @@ function DeskInicio() {
   }, [hero?.trailer]);
   const on = useWatchOn(hero);
   const hype = useHypeScore(hero, 0);
+  const because = useBecause(3);
 
   return (
     <div className="d-page">
@@ -107,6 +109,7 @@ function DeskInicio() {
           </Row>
         )}
         {myPlatforms.length > 0 && <Row title="En tus plataformas">{mine ? mine.map(m => <Card key={keyOf(m)} m={m} onHover={hv} />) : <Skel />}</Row>}
+        {because.map(r => <Row key={keyOf(r.seed)} title={`Porque te gustó «${r.seed.title}»`}>{r.items.map(m => <Card key={keyOf(m)} m={m} onHover={hv} />)}</Row>)}
         <div className="d-top"><TopHype /></div>
         <Row title="Lo que más hype da esta semana">{trend ? trend.map(m => <Card key={keyOf(m)} m={m} onHover={hv} />) : <Skel />}</Row>
       </div>
@@ -232,7 +235,7 @@ function Chooser({ onSolo }: { onSolo: () => void }) {
 
 // ─── Ficha (ventana encima) ─────────────────────────────────────────────────
 function DeskFicha() {
-  const { current, back, inRadar, addToRadar, removeFromRadar, myPlatforms, notify, watched } = useHype();
+  const { current, back, inRadar, addToRadar, removeFromRadar, myPlatforms, notify, watched, setPersonId, go } = useHype();
   const [d, setD] = useState<Detail | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -277,15 +280,18 @@ function DeskFicha() {
               {m.overview && <p style={{ margin: 0, fontSize: 15.5, lineHeight: 1.6, color: "var(--mid)" }}>{m.overview}</p>}
             </div>
             <div style={{ fontSize: 13.5, lineHeight: 1.7, color: "var(--mid)" }}>
-              {d && d.cast.length > 0 && <div><b style={{ color: "var(--ink)" }}>Reparto:</b> {d.cast.join(", ")}</div>}
+              {d && (d.directors?.length ?? 0) > 0 && <div><b style={{ color: "var(--ink)" }}>{d.type === "tv" ? "Creación" : "Dirección"}:</b> {d.directors!.map((p, i) => <span key={p.id}>{i ? ", " : ""}<button className="tap d-plink" onClick={() => { setPersonId(p.id); go("persona"); }}>{p.name}</button></span>)}</div>}
+              {d && d.cast.length > 0 && <div><b style={{ color: "var(--ink)" }}>Reparto:</b> {(d.castPeople?.length ? d.castPeople : d.cast.map((n, i) => ({ id: -i, name: n }))).map((p, i) => <span key={p.id}>{i ? ", " : ""}{p.id > 0 ? <button className="tap d-plink" onClick={() => { setPersonId(p.id); go("persona"); }}>{p.name}</button> : p.name}</span>)}</div>}
               {d && d.genres.length > 0 && <div><b style={{ color: "var(--ink)" }}>Géneros:</b> {d.genres.join(", ")}</div>}
             </div>
           </div>
+          {!seen && <div style={{ maxWidth: 560 }}><RemindButton d={d} /></div>}
           {!seen && d && d.type === "tv" && (d.seasonList?.length ?? 0) > 0 && <div style={{ maxWidth: 640 }}><PorDondeVas d={d} /></div>}
           <h2 className="h2" style={{ margin: "26px 0 6px" }}>Dónde verla</h2>
           {!d ? <div className="skel" style={{ height: 90 }} /> : stream.length ? stream.map(p => <ProviderRow key={p.id} p={p} mine={myPlatforms.includes(p.id)} href={providerLink(p, m.title)} />)
             : <div className="muted" style={{ fontSize: 14 }}>Aún no se puede ver en streaming en España. {saved ? "Te avisamos cuando llegue." : "Añádela a tu radar y te avisamos cuando llegue."}</div>}
           <OpinionesPreview m={m} refresh={refresh} />
+          <div className="d-parecidas"><Parecidas m={m} /></div>
         </div>
       </div>
     </div>

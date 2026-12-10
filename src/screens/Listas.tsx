@@ -207,8 +207,9 @@ export function Lista() {
   return (
     <div className="screen">
       <Header back title={list.name} right={
-        <button className="tap icon-btn" onClick={() => { if (window.confirm(mine ? `¿Borrar «${list.name}»? Se borrará para todos los que están en ella.` : `¿Salir de «${list.name}»?`)) leave(true); }} aria-label={mine ? "Borrar la lista" : "Salir de la lista"} title={mine ? "Borrar la lista" : "Salir de la lista"} style={confirm ? { borderColor: "#ff5a6e", color: "#ff8a98" } : undefined}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{mine ? <><path d="M4 7h16" /><path d="M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13" /><path d="M9 7V4h6v3" /></> : <><path d="M15 4h4v16h-4" /><path d="M10 8l-4 4 4 4" /><path d="M6 12h9" /></>}</svg>
+        <button className="tap" onClick={() => { if (window.confirm(mine ? `¿Borrar «${list.name}»? Se borrará para todos los que están en ella.` : `¿Salir de «${list.name}»?`)) leave(true); }} aria-label={mine ? "Borrar la lista" : "Salir de la lista"} title={mine ? "Borrar la lista" : "Salir de la lista"}
+          style={{ width: 40, height: 40, display: "grid", placeItems: "center", color: "#ff8a98" }}>
+          <span style={{ width: 20, height: 20, display: "grid" }}>{I.close}</span>
         </button>
       } />
       <div className="scroll" style={{ padding: "0 20px 24px" }}>

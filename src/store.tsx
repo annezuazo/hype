@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import type { Detail, InboxItem, Media, MediaType, Provider, RadarItem, Screen, WatchedItem } from "./types";
+import type { Detail, InboxItem, Media, MediaType, Provider, RadarItem, Reminder, Screen, WatchedItem } from "./types";
 import type { User } from "@supabase/supabase-js";
 import { isDemo, onDemoChange, whereToWatch } from "./api";
 import { authError, cloud as cloudClient } from "./lib/supabase";
@@ -99,6 +99,9 @@ function useHypeState(showcase: boolean) {
   const bootWithSession = useRef(false);
   const pendingRadar = useRef<false | true | "radar" | "avisos" | "noche">(false);
   const [nightId, setNightId] = useState<string | null>(null);
+  const [personId, setPersonId] = useState<number | null>(null);
+  /** «Recuérdamelo»: te avisamos el día que sale */
+  const [reminders, setReminders] = usePersistent<Record<string, Reminder>>("reminders", {}, showcase ? "hype-web" : "hype");
 
   // Navegación
   const [screen, setScreen] = useState<Screen>(showcase || (!cloud && onboarded) ? "inicio" : "bienvenida");
@@ -235,6 +238,36 @@ function useHypeState(showcase: boolean) {
     }
     addInbox(items);
   }, [cloud, userId, addInbox]);
+
+  const remKey = (r: { type: MediaType; id: number; date: string }) => `${r.type}-${r.id}-${r.date}`;
+  const hasReminder = useCallback((m: { type: MediaType; id: number }, date?: string) => Object.values(reminders).some(r => r.type === m.type && r.id === m.id && (!date || r.date === date)), [reminders]);
+  const toggleReminder = useCallback(async (r: Reminder) => {
+    const k = remKey(r), on = !!reminders[k];
+    setReminders(p => { const n = { ...p }; if (on) delete n[k]; else n[k] = r; return n; });
+    if (cloud && userId) {
+      if (on) await cloud.from("reminders").delete().eq("user_id", userId).eq("media_type", r.type).eq("tmdb_id", r.id).eq("date", r.date);
+      else await cloud.from("reminders").upsert({ user_id: userId, tmdb_id: r.id, media_type: r.type, title: r.title, poster: r.poster ?? null, date: r.date, label: r.label });
+    }
+    return !on;
+  }, [reminders, setReminders, cloud, userId]);
+  useEffect(() => {
+    if (!cloud || !userId) return;
+    cloud.from("reminders").select("*").gte("date", new Date().toISOString().slice(0, 10)).then(({ data, error }) => {
+      if (error || !data) return;
+      if (data.length) setReminders(Object.fromEntries(data.map((x: any) => { const r: Reminder = { id: x.tmdb_id, type: x.media_type, title: x.title, poster: x.poster, date: x.date, label: x.label ?? "" }; return [remKey(r), r]; })));
+      else if (Object.keys(reminders).length) cloud.from("reminders").upsert(Object.values(reminders).map(r => ({ user_id: userId, tmdb_id: r.id, media_type: r.type, title: r.title, poster: r.poster ?? null, date: r.date, label: r.label }))).then();
+    });
+  }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // El día del estreno, al buzón
+  useEffect(() => {
+    if (showcase) return;
+    const t = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+    addInbox(Object.values(reminders).filter(r => r.date === t).map(r => ({
+      id: `recuerdo-${r.type}-${r.id}-${r.date}`, kind: "estreno" as const, at: Date.now(), title: `¡Hoy sale «${r.title}»!`, text: `${r.label}. Te lo recordamos como pediste.`,
+      poster: r.poster, media: { id: r.id, type: r.type, title: r.title, poster: r.poster },
+    })));
+  }, [reminders]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refreshNights = useCallback(async () => {
     if (!cloud || !userId) return;
@@ -569,7 +602,7 @@ function useHypeState(showcase: boolean) {
     screen, go, tab, back, open, current,
     onboarded, finishOnboarding, resetAll, saveProfile,
     watched, markWatched, unmarkWatched, saveOpinion, removeOpinion, publicName, setPublicName, avatar, progress, setProgress,
-    inbox, addInbox, markInboxRead, listId, setListId, refreshPlans, refreshNights, proposePlan, answerPlan, nightId, setNightId, seenLocal, prices, setPrices, onlyMine, setOnlyMine, following, follow, unfollow, deleteAccount,
+    inbox, addInbox, markInboxRead, listId, setListId, refreshPlans, refreshNights, proposePlan, answerPlan, nightId, setNightId, seenLocal, personId, setPersonId, reminders, hasReminder, toggleReminder, prices, setPrices, onlyMine, setOnlyMine, following, follow, unfollow, deleteAccount,
     isCloud: !!cloud, user, authReady, synced, signUp, signIn, resetPassword, accessToken, cloud,
     myPlatforms, setMyPlatforms, platformNames, setPlatformNames,
     radar, inRadar, addToRadar, removeFromRadar, checkRadar, avail,

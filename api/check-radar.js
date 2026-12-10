@@ -66,5 +66,20 @@ export default async function handler(req, res) {
     }
   }
 
-  return res.status(200).json({ titles: titles.length, checked: providers.size, rows: updated, users_with_news: arrivals.size, sent });
+  // «Recuérdamelo»: lo que sale hoy (hora de España)
+  let reminded = 0;
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
+  const { data: rems } = await db.from("reminders").select("user_id, tmdb_id, media_type, title, label").eq("date", day).eq("sent", false).limit(2000);
+  if (rems?.length && canPush) {
+    const byUser = new Map();
+    for (const r of rems) { if (!byUser.has(r.user_id)) byUser.set(r.user_id, []); byUser.get(r.user_id).push(r); }
+    for (const [userId, list] of byUser) {
+      const [first] = list;
+      const body = list.length === 1 ? `${first.label ? `${first.label}. ` : ""}Te lo recordamos como pediste.` : `Y ${list.length - 1} más que querías ver. Te lo recordamos como pediste.`;
+      try { reminded += (await pushToUser(db, userId, { title: `¡Hoy sale «${first.title}»! 🔥`, body, url: "/?ir=avisos", tag: `hype-hoy-${day}` })).sent; } catch (e) { console.error(e); }
+    }
+  }
+  if (rems?.length) await db.from("reminders").update({ sent: true }).eq("date", day).eq("sent", false);
+
+  return res.status(200).json({ titles: titles.length, checked: providers.size, rows: updated, users_with_news: arrivals.size, sent, reminded });
 }

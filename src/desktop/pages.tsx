@@ -1,9 +1,12 @@
 // Páginas de la versión de escritorio: pensadas para pantalla grande (no son las del móvil estiradas)
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { IMG, details, discover, onPlatforms, providerLink, search, trending, whereToWatch } from "../api";
+import { IMG, details, providerLink, whereToWatch } from "../api";
 import { keyOf, useHype } from "../store";
 import type { Detail, Media, MediaType, Provider, RadarItem } from "../types";
-import { CATEGORIES, catFor, catGenres } from "../genres";
+import { CATEGORIES } from "../genres";
+import { NO_FILTERS, RUNTIMES, YEARS, countFilters, runSearch, type Filters } from "../lib/filters";
+import { FiltersPanel } from "../screens/Home";
+import { PeopleRow } from "../screens/Descubrir";
 import { I, Poster, ProviderBadge } from "../components/ui";
 import { Avatar, GENRE_NAME } from "../screens/Social";
 import { PeoplePicker, PersonRow, usePeopleSearch, useFriends, type Person } from "../components/People";
@@ -35,63 +38,64 @@ function PageHead({ title, sub, right }: { title: string; sub?: string; right?: 
 
 // ─── Buscar ─────────────────────────────────────────────────────────────────
 let lastDQ = "";
+let lastDF: Filters = NO_FILTERS;
 export function DeskBuscar() {
-  const { onlyMine, setOnlyMine, myPlatforms } = useHype();
+  const { onlyMine, myPlatforms } = useHype();
   const hv = useHover();
   const [q, setQ0] = useState(lastDQ);
   const setQ = (v: string) => { lastDQ = v; setQ0(v); };
-  const [type, setType] = useState<"all" | MediaType>("all");
-  const [cat, setCat] = useState<string | null>(null);
+  const [f, setF0] = useState<Filters>(lastDF);
+  const setF = (v: Filters) => { lastDF = v; setF0(v); };
+  const [open, setOpen] = useState(false);
   const [res, setRes] = useState<Media[] | null>(null);
-  const filtering = onlyMine && myPlatforms.length > 0;
-
+  const [page, setPage] = useState(1);
+  const mine = onlyMine && myPlatforms.length ? myPlatforms : null;
+  const n = countFilters(f) + Number(!!mine);
   useEffect(() => {
-    setRes(null);
-    const t = setTimeout(async () => {
-      try {
-        let list: Media[];
-        if (q.trim()) list = await search(q.trim());
-        else if (cat) {
-          const c = CATEGORIES.find(x => x.key === cat)!;
-          const types: MediaType[] = type === "all" ? (["tv", "movie"] as MediaType[]).filter(t => catGenres(c, t)) : [type];
-          list = (await Promise.all(types.map(t => discover({ type: t, genres: catGenres(c, t) ?? undefined, providers: filtering ? myPlatforms : undefined })))).flat();
-        } else list = await trending(type === "all" ? "all" : type);
-        if (type !== "all") list = list.filter(m => m.type === type);
-        if (filtering && (q.trim() || !cat)) {
-          const ok = await Promise.all(list.slice(0, 40).map(m => onPlatforms(m, myPlatforms)));
-          list = list.slice(0, 40).filter((_, i) => ok[i]);
-        }
-        setRes(list);
-      } catch { setRes([]); }
-    }, q ? 320 : 0);
-    return () => clearTimeout(t);
-  }, [q, type, cat, filtering]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const cats = type === "all" ? CATEGORIES : catFor(type);
+    let alive = true;
+    setRes(null); setPage(1);
+    const t = setTimeout(() => runSearch(q, f, mine).then(r => { if (alive) setRes(r); }).catch(() => setRes([])), q ? 320 : 0);
+    return () => { alive = false; clearTimeout(t); };
+  }, [q, f, mine?.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const more = async () => { const r = await runSearch(q, f, mine, page + 1).catch(() => [] as Media[]); setRes(p => { const seen = new Set((p ?? []).map(keyOf)); return [...(p ?? []), ...r.filter(m => !seen.has(keyOf(m)))]; }); setPage(page + 1); };
+  const chips: { label: string; off: () => void }[] = [
+    ...(mine ? [{ label: "Mis plataformas", off: () => {} }] : []),
+    ...(f.type !== "all" ? [{ label: f.type === "tv" ? "Series" : "Pelis", off: () => setF({ ...f, type: "all" }) }] : []),
+    ...f.cats.map(k => ({ label: CATEGORIES.find(c => c.key === k)?.es ?? k, off: () => setF({ ...f, cats: f.cats.filter(x => x !== k) }) })),
+    ...(f.years ? [{ label: YEARS.find(y => y.key === f.years)?.label ?? "", off: () => setF({ ...f, years: null }) }] : []),
+    ...(f.minRating ? [{ label: `★ +${f.minRating}`, off: () => setF({ ...f, minRating: 0 }) }] : []),
+    ...(f.maxRuntime ? [{ label: RUNTIMES.find(r => r.v === f.maxRuntime)?.label ?? "", off: () => setF({ ...f, maxRuntime: 0 }) }] : []),
+  ];
   return (
     <div className="d-page d-pad" style={{ paddingTop: 110 }}>
-      <div className="d-bigsearch">
-        <span style={{ width: 26, height: 26, display: "grid", color: "var(--low)" }}>{I.search}</span>
-        <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Busca una serie, una peli…" aria-label="Buscar series y pelis" />
-        {q && <button className="tap" onClick={() => setQ("")} aria-label="Borrar" style={{ width: 22, height: 22, display: "grid", color: "var(--low)" }}>{I.close}</button>}
-      </div>
-      <div className="d-filters">
-        <div className="d-seg" style={{ width: 320 }}>{([["all", "Todo"], ["tv", "Series"], ["movie", "Pelis"]] as const).map(([k, l]) => <button key={k} className="tap" aria-pressed={type === k} onClick={() => setType(k)}>{l}</button>)}</div>
-        {myPlatforms.length > 0 && <button className="tap" role="switch" aria-checked={onlyMine} onClick={() => setOnlyMine(!onlyMine)} style={{ display: "flex", alignItems: "center", gap: 10, font: "700 14px var(--sans)", color: "var(--ink)" }}><Switch on={onlyMine} />Solo en mis plataformas</button>}
-      </div>
-      {!q && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "0 0 26px" }}>
-          {cats.map(c => <button key={c.key} className={`tap chip${cat === c.key ? " on" : ""}`} aria-pressed={cat === c.key} onClick={() => setCat(cat === c.key ? null : c.key)}>{c.es}</button>)}
+      <div style={{ display: "flex", gap: 12, position: "relative" }}>
+        <div className="d-bigsearch" style={{ flex: 1 }}>
+          <span style={{ width: 26, height: 26, display: "grid", color: "var(--low)" }}>{I.search}</span>
+          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Busca una serie, una peli, un actor…" aria-label="Buscar series, pelis y gente" />
+          {q && <button className="tap" onClick={() => setQ("")} aria-label="Borrar" style={{ width: 22, height: 22, display: "grid", color: "var(--low)" }}>{I.close}</button>}
         </div>
-      )}
-      <div className="d-row-head" style={{ padding: 0 }}>
-        <h2>{q.trim() ? `Resultados para «${q.trim()}»` : cat ? CATEGORIES.find(c => c.key === cat)?.es : "Lo que más se está viendo"}</h2>
-        {res && <span className="muted">{res.length} {filtering ? "en tus plataformas" : ""}</span>}
+        <button className="tap d-filterbtn" onClick={() => setOpen(o => !o)} aria-expanded={open} data-on={n > 0}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+          Filtros{n > 0 && <span className="d-badge" style={{ position: "static" }}>{n}</span>}
+        </button>
+        {open && (
+          <>
+            <div style={{ position: "fixed", inset: 0, zIndex: 20 }} onClick={() => setOpen(false)} />
+            <div className="d-filterpop app"><div className="scroll" style={{ padding: 22 }}><FiltersPanel f={f} setF={setF} close={() => setOpen(false)} results={res?.length ?? null} /></div></div>
+          </>
+        )}
+      </div>
+      {chips.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>{chips.map(c => <span key={c.label} className="chip on" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{c.label}{c.label !== "Mis plataformas" && <button className="tap" onClick={c.off} aria-label={`Quitar ${c.label}`} style={{ width: 14, height: 14, display: "grid" }}>{I.close}</button>}</span>)}</div>}
+      {q.trim() && <div className="d-people"><PeopleRow query={q} /></div>}
+      <div className="d-row-head" style={{ padding: 0, marginTop: 26 }}>
+        <h2>{q.trim() ? `Resultados para «${q.trim()}»` : n ? "Con tus filtros" : "Lo que más se está viendo"}</h2>
+        {res && <span className="muted">{res.length}{mine ? " en tus plataformas" : ""}</span>}
       </div>
       <div className="d-grid">
         {res === null ? <Skel n={14} w={0} /> : res.length ? res.map(m => <Card key={keyOf(m)} m={m} onHover={hv} width={0} />)
-          : <div className="muted" style={{ gridColumn: "1 / -1", padding: "40px 0", fontSize: 15 }}>{filtering ? "No hay nada así en tus plataformas." : `No encontramos «${q}». Prueba con otro título.`}{filtering && <button className="tap d-link" style={{ marginLeft: 10 }} onClick={() => setOnlyMine(false)}>Buscar en todas</button>}</div>}
+          : <div className="muted" style={{ gridColumn: "1 / -1", padding: "40px 0", fontSize: 15 }}>{q.trim() ? `No encontramos «${q}»${n ? " con estos filtros" : ""}.` : "No hay nada con estos filtros."}</div>}
       </div>
+      {!q.trim() && n > 0 && (res?.length ?? 0) >= 16 && <div style={{ display: "grid", placeItems: "center", marginTop: 24 }}><button className="tap d-btn ghost" onClick={more}>Ver más</button></div>}
       {hv.h && <Preview h={hv.h} close={() => hv.setH(null)} />}
     </div>
   );

@@ -1,9 +1,12 @@
-import { CATEGORIES, catGenres, type Category } from "../genres";
+import { CATEGORIES, catFor } from "../genres";
+import { NO_FILTERS, RATINGS, RUNTIMES, YEARS, countFilters, runSearch, type Filters } from "../lib/filters";
+import { Sheet } from "../components/People";
+import { BecauseRows, PeopleRow } from "./Descubrir";
 import { TopHype } from "./Social";
 import { useEffect, useRef, useState } from "react";
-import { discover, onPlatforms, search, trending } from "../api";
+import { discover, trending } from "../api";
 import { keyOf, useHype } from "../store";
-import type { Media, MediaType, Provider, RadarItem } from "../types";
+import type { Media, Provider, RadarItem } from "../types";
 import { shuffle } from "../util";
 import { agendaInbox, myAgenda, today } from "../lib/agenda";
 import { DemoNote, Header, I, Logo, MediaCard, Poster, Section, SkelRow } from "../components/ui";
@@ -84,6 +87,8 @@ export function Inicio() {
           </Section>
         )}
 
+        <BecauseRows />
+
         <TopHype />
 
         <Section title="Lo que más hype da esta semana">
@@ -117,163 +122,109 @@ export function Inicio() {
 
 // Se recuerda al volver de una ficha
 let lastQ = "";
-let lastCat: { key: string; type: MediaType } | null = null;
+let lastF: Filters = NO_FILTERS;
 
-/** Deja solo lo que está en tus plataformas (si el filtro está puesto) */
-function useOnlyMine(list: Media[] | null): Media[] | null {
-  const { onlyMine, myPlatforms } = useHype();
-  const on = onlyMine && myPlatforms.length > 0;
-  const [out, setOut] = useState<Media[] | null>(null);
-  useEffect(() => {
-    if (!on || !list) { setOut(list); return; }
-    let alive = true;
-    setOut(null);
-    Promise.all(list.slice(0, 40).map(m => onPlatforms(m, myPlatforms).then(ok => (ok ? m : null))))
-      .then(r => { if (alive) setOut(r.filter(Boolean) as Media[]); });
-    return () => { alive = false; };
-  }, [list, on, myPlatforms]);
-  return out;
-}
-
-function OnlyMineSwitch() {
+export function FiltersPanel({ f, setF, close, results }: { f: Filters; setF: (f: Filters) => void; close: () => void; results?: number | null }) {
   const { onlyMine, setOnlyMine, myPlatforms } = useHype();
-  if (!myPlatforms.length) return null;
-  return (
-    <button type="button" className="tap" role="switch" aria-checked={onlyMine} onClick={() => setOnlyMine(!onlyMine)}
-      style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 40, marginTop: 8, font: "700 13.5px var(--sans)", color: onlyMine ? "var(--ink)" : "var(--mid)" }}>
-      <span style={{ width: 40, height: 24, borderRadius: 12, padding: 3, boxSizing: "border-box", background: onlyMine ? "var(--flame-deep)" : "var(--raised)", transition: "background .2s", flexShrink: 0 }}>
-        <span style={{ display: "block", width: 18, height: 18, borderRadius: 9, background: "#fff", transform: `translateX(${onlyMine ? 16 : 0}px)`, transition: "transform .2s" }} />
-      </span>
-      Solo en mis plataformas
-    </button>
-  );
-}
-
-function Explorar({ c, type, setType, onClose }: { c: Category; type: MediaType; setType: (t: MediaType) => void; onClose: () => void }) {
-  const [items, setItems] = useState<Media[] | null>(null);
-  const [page, setPage] = useState(1);
-  const [more, setMore] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const genres = catGenres(c, type);
-  const { onlyMine, myPlatforms } = useHype();
-  const providers = onlyMine && myPlatforms.length ? myPlatforms : undefined;
-
-  useEffect(() => {
-    setItems(null); setPage(1); setMore(true);
-    if (!genres) return;
-    discover({ type, genres, page: 1, providers }).then(r => { setItems(r); setMore(r.length >= 18); }).catch(() => setItems([]));
-  }, [c.key, type, providers?.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const loadMore = async () => {
-    if (!genres || busy) return;
-    setBusy(true);
-    try {
-      const r = await discover({ type, genres, page: page + 1, providers });
-      setItems(p => { const seen = new Set((p ?? []).map(keyOf)); return [...(p ?? []), ...r.filter(m => !seen.has(keyOf(m)))]; });
-      setPage(page + 1); setMore(r.length >= 18);
-    } catch { setMore(false); }
-    setBusy(false);
-  };
-
+  const cats = f.type === "all" ? CATEGORIES : catFor(f.type);
+  const chip = (on: boolean, label: string, onClick: () => void) => <button key={label} className={`tap chip${on ? " on" : ""}`} aria-pressed={on} onClick={onClick} style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{label}</button>;
+  const Title = ({ children }: { children: string }) => <h3 className="label" style={{ margin: "20px 0 10px" }}>{children}</h3>;
   return (
     <>
-      <div className="pad" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
-        <button className="tap chip on" onClick={onClose} aria-label={`Quitar categoría ${c.es}`} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          {c.es}<span style={{ width: 12, height: 12, display: "grid" }}>{I.close}</span>
+      {myPlatforms.length > 0 && (
+        <button type="button" className="tap" role="switch" aria-checked={onlyMine} onClick={() => setOnlyMine(!onlyMine)}
+          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", minHeight: 52, padding: "0 14px", borderRadius: 16, background: "var(--card)", border: "1px solid var(--line)", font: "800 14px var(--sans)", color: "var(--ink)" }}>
+          Solo en mis plataformas
+          <span style={{ width: 42, height: 24, borderRadius: 12, padding: 3, boxSizing: "border-box", background: onlyMine ? "var(--flame-deep)" : "var(--raised)", transition: "background .2s" }}>
+            <span style={{ display: "block", width: 18, height: 18, borderRadius: 9, background: "#fff", transform: `translateX(${onlyMine ? 18 : 0}px)`, transition: "transform .2s" }} />
+          </span>
         </button>
-        <div style={{ display: "flex", gap: 6 }}>
-          {(["tv", "movie"] as MediaType[]).map(t => (
-            <button key={t} className={`tap chip${type === t ? " on" : ""}`} aria-pressed={type === t} disabled={!catGenres(c, t)} onClick={() => setType(t)}
-              style={{ opacity: catGenres(c, t) ? 1 : 0.35 }}>{t === "tv" ? "Series" : "Pelis"}</button>
-          ))}
-        </div>
-      </div>
-      {!genres ? (
-        <div className="pad muted" style={{ textAlign: "center", padding: "30px" }}>Esta categoría no existe en {type === "tv" ? "series" : "pelis"}.</div>
-      ) : items === null ? (
-        <div className="grid">{Array.from({ length: 9 }).map((_, i) => <div key={i} className="skel" style={{ aspectRatio: "2 / 3" }} />)}</div>
-      ) : items.length ? (
-        <>
-          <div className="grid">{items.map(m => <MediaCard key={keyOf(m)} m={m} />)}</div>
-          {more && <div className="pad" style={{ marginTop: 16 }}><button className="tap btn ghost" onClick={loadMore} disabled={busy}>{busy ? "Cargando…" : "Ver más"}</button></div>}
-        </>
-      ) : (
-        <div className="pad muted" style={{ textAlign: "center", padding: "30px" }}>{providers ? "No hay nada de esta categoría en tus plataformas." : "No hay nada en esta categoría todavía."}</div>
       )}
+      <Title>Qué buscas</Title>
+      <div style={{ display: "flex", gap: 8 }}>{([["all", "Todo"], ["tv", "Series"], ["movie", "Pelis"]] as const).map(([k, l]) => chip(f.type === k, l, () => setF({ ...f, type: k, maxRuntime: k === "tv" ? 0 : f.maxRuntime })))}</div>
+      <Title>Categorías</Title>
+      <div className="hrow chips-row" style={{ gap: 8, margin: "0 -20px" }}>{cats.map(c => chip(f.cats.includes(c.key), c.es, () => setF({ ...f, cats: f.cats.includes(c.key) ? f.cats.filter(x => x !== c.key) : [...f.cats, c.key] })))}</div>
+      <Title>Año</Title>
+      <div className="hrow chips-row" style={{ gap: 8, margin: "0 -20px" }}>{chip(!f.years, "Cualquiera", () => setF({ ...f, years: null }))}{YEARS.map(y => chip(f.years === y.key, y.label, () => setF({ ...f, years: y.key })))}</div>
+      <Title>Nota mínima</Title>
+      <div style={{ display: "flex", gap: 8 }}>{RATINGS.map(r => chip(f.minRating === r.v, r.v ? `★ ${r.label}` : r.label, () => setF({ ...f, minRating: r.v })))}</div>
+      {f.type !== "tv" && <>
+        <Title>Duración (pelis)</Title>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{RUNTIMES.map(r => chip(f.maxRuntime === r.v, r.label, () => setF({ ...f, maxRuntime: r.v })))}</div>
+      </>}
+      <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
+        <button className="tap btn ghost" onClick={() => setF(NO_FILTERS)} style={{ flex: 1 }}>Quitar filtros</button>
+        <button className="tap btn primary" onClick={close} style={{ flex: 1.4 }}>{results == null ? "Ver resultados" : `Ver ${results} resultado${results === 1 ? "" : "s"}`}</button>
+      </div>
     </>
   );
 }
 
 export function Buscar() {
+  const { onlyMine, myPlatforms } = useHype();
   const [q, setQ0] = useState(lastQ);
   const setQ = (v: string) => { lastQ = v; setQ0(v); };
-  const [browse, setBrowse0] = useState(lastCat);
-  const setBrowse = (v: typeof lastCat) => { lastCat = v; setBrowse0(v); };
-  const browseCat = CATEGORIES.find(c => c.key === browse?.key);
+  const [f, setF0] = useState<Filters>(lastF);
+  const setF = (v: Filters) => { lastF = v; setF0(v); };
+  const [open, setOpen] = useState(false);
   const [res, setRes] = useState<Media[] | null>(null);
-  const [trend, setTrend] = useState<Media[] | null>(null);
+  const [page, setPage] = useState(1);
+  const [busy, setBusy] = useState(false);
   const seq = useRef(0);
-  const { onlyMine, setOnlyMine, myPlatforms } = useHype();
-  const filtering = onlyMine && myPlatforms.length > 0;
-  const shown = useOnlyMine(res);
-  const trendShown = useOnlyMine(trend);
-
-  useEffect(() => { trending("all").then(setTrend).catch(() => setTrend([])); }, []);
+  const mine = onlyMine && myPlatforms.length ? myPlatforms : null;
+  const n = countFilters(f) + Number(!!mine);
 
   useEffect(() => {
-    const query = q.trim();
-    if (!query) { setRes(null); return; }
-    const n = ++seq.current;
-    const t = setTimeout(() => {
-      search(query).then(r => { if (n === seq.current) setRes(r); }).catch(() => setRes([]));
-    }, 320);
+    const k = ++seq.current;
+    setRes(null); setPage(1);
+    const t = setTimeout(() => runSearch(q, f, mine).then(r => { if (k === seq.current) setRes(r); }).catch(() => setRes([])), q ? 320 : 0);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, f, mine?.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const more = async () => {
+    setBusy(true);
+    const r = await runSearch(q, f, mine, page + 1).catch(() => [] as Media[]);
+    setRes(p => { const seen = new Set((p ?? []).map(keyOf)); return [...(p ?? []), ...r.filter(m => !seen.has(keyOf(m)))]; });
+    setPage(page + 1); setBusy(false);
+  };
+  const canMore = !q.trim() && (countFilters(f) > 0 || !!mine) && (res?.length ?? 0) >= 16;
 
   return (
     <div className="screen">
       <Header title="Buscar" />
-      <form className="pad" role="search" onSubmit={e => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }} style={{ flexShrink: 0, marginBottom: 14 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "13px 14px", borderRadius: 16, background: "var(--card)", border: "1px solid var(--line)" }}>
+      <form className="pad" role="search" onSubmit={e => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }} style={{ flexShrink: 0, marginBottom: 12, display: "flex", gap: 8 }}>
+        <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, padding: "13px 14px", borderRadius: 16, background: "var(--card)", border: "1px solid var(--line)" }}>
           <span style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.search}</span>
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Series, pelis…" aria-label="Buscar series y pelis" enterKeyHint="search"
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Series, pelis, actores…" aria-label="Buscar series, pelis y gente" enterKeyHint="search"
             style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", fontSize: 16, color: "var(--ink)" }} />
           {q && <button type="button" className="tap" onClick={() => setQ("")} aria-label="Borrar" style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.close}</button>}
         </div>
-        <OnlyMineSwitch />
+        <button type="button" className="tap" onClick={() => setOpen(true)} aria-label={n ? `Filtros, ${n} puestos` : "Filtros"}
+          style={{ position: "relative", flexShrink: 0, display: "flex", alignItems: "center", gap: 8, padding: "0 14px", borderRadius: 16, background: n ? "var(--ink)" : "var(--card)", color: n ? "var(--bg)" : "var(--ink)", border: "1px solid var(--line)", font: "800 13.5px var(--sans)" }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+          Filtros{n > 0 && <span style={{ minWidth: 18, height: 18, borderRadius: 9, background: "var(--fire)", color: "#fff", font: "800 11px/18px var(--sans)", textAlign: "center", padding: "0 4px", boxSizing: "border-box" }}>{n}</span>}
+        </button>
       </form>
       <DemoNote />
       <div className="scroll" style={{ paddingBottom: 16 }} aria-live="polite">
-        {q.trim() ? (
-          shown === null ? (
-            <div className="grid">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel" style={{ aspectRatio: "2 / 3" }} />)}</div>
-          ) : shown.length ? (
-            <>
-              <div className="label pad" style={{ marginBottom: 10 }}>{shown.length} resultado{shown.length === 1 ? "" : "s"}{filtering ? " en tus plataformas" : ""}</div>
-              <div className="grid">{shown.map(m => <MediaCard key={keyOf(m)} m={m} />)}</div>
-            </>
-          ) : (
-            <div className="pad muted" style={{ textAlign: "center", padding: "40px 30px" }}>
-              {filtering && res?.length ? <>«{q}» no está en tus plataformas.<br /><button className="tap" onClick={() => setOnlyMine(false)} style={{ marginTop: 12, minHeight: 40, font: "800 14px var(--sans)", color: "var(--fire-2)" }}>Buscar en todas</button></>
-                : <>No encontramos «{q}». Prueba con otro título o revisa cómo se escribe.</>}
-            </div>
-          )
-        ) : (
-          browse && browseCat ? (
-            <Explorar c={browseCat} type={browse.type} setType={t => setBrowse({ key: browseCat.key, type: t })} onClose={() => setBrowse(null)} />
-          ) : <>
-            <div className="label pad" style={{ marginBottom: 10 }}>Categorías</div>
-            <div className="hrow chips-row" style={{ gap: 8, marginBottom: 20 }}>
-              {CATEGORIES.map(c => (
-                <button key={c.key} className="tap chip" onClick={() => setBrowse({ key: c.key, type: c.tv ? "tv" : "movie" })} style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{c.es}</button>
-              ))}
-            </div>
-            <div className="label pad" style={{ marginBottom: 10 }}>{filtering ? "Tendencias en tus plataformas" : "Tendencias"}</div>
-            {trendShown ? <div className="grid">{trendShown.slice(0, 18).map(m => <MediaCard key={keyOf(m)} m={m} />)}</div>
-              : <div className="grid">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel" style={{ aspectRatio: "2 / 3" }} />)}</div>}
+        {q.trim() && <PeopleRow query={q} />}
+        <div className="label pad" style={{ marginBottom: 10 }}>
+          {q.trim() ? (res ? `${res.length} resultado${res.length === 1 ? "" : "s"}${mine ? " en tus plataformas" : ""}` : "Buscando…") : n ? "Con tus filtros" : "Tendencias"}
+        </div>
+        {res === null ? (
+          <div className="grid">{Array.from({ length: 9 }).map((_, i) => <div key={i} className="skel" style={{ aspectRatio: "2 / 3" }} />)}</div>
+        ) : res.length ? (
+          <>
+            <div className="grid">{res.map(m => <MediaCard key={keyOf(m)} m={m} />)}</div>
+            {canMore && <div className="pad" style={{ marginTop: 16 }}><button className="tap btn ghost" onClick={more} disabled={busy}>{busy ? "Cargando…" : "Ver más"}</button></div>}
           </>
+        ) : (
+          <div className="pad muted" style={{ textAlign: "center", padding: "40px 30px", lineHeight: 1.5 }}>
+            {q.trim() ? <>No encontramos «{q}»{n ? " con estos filtros" : ""}.</> : "No hay nada con estos filtros."}
+            {n > 0 && <><br /><button className="tap" onClick={() => setOpen(true)} style={{ marginTop: 12, minHeight: 40, font: "800 14px var(--sans)", color: "var(--fire-2)" }}>Cambiar filtros</button></>}
+          </div>
         )}
       </div>
+      {open && <Sheet title="Filtros" onClose={() => setOpen(false)}><FiltersPanel f={f} setF={setF} close={() => setOpen(false)} results={res?.length ?? null} /></Sheet>}
     </div>
   );
 }

@@ -129,6 +129,8 @@ export async function details(type: MediaType, id: number): Promise<Detail> {
     nextEpisode: d.next_episode_to_air ? { s: d.next_episode_to_air.season_number, e: d.next_episode_to_air.episode_number, air: d.next_episode_to_air.air_date, name: d.next_episode_to_air.name } : undefined,
     lastEpisode: d.last_episode_to_air ? { s: d.last_episode_to_air.season_number, e: d.last_episode_to_air.episode_number, air: d.last_episode_to_air.air_date, name: d.last_episode_to_air.name } : undefined,
     release: type === "movie" ? d.release_date || undefined : undefined,
+    castPeople: (d.credits?.cast ?? []).slice(0, 8).map((c: any) => ({ id: c.id, name: c.name })).filter((c: any) => c.id),
+    directors: [...(d.created_by ?? []), ...(d.credits?.crew ?? []).filter((c: any) => c.job === "Director")].slice(0, 3).map((c: any) => ({ id: c.id, name: c.name })).filter((c: any) => c.id),
     cast: (d.credits?.cast ?? []).slice(0, 6).map((c: any) => c.name),
     where: toWhere(d["watch/providers"]?.results),
   };
@@ -157,8 +159,12 @@ export async function platforms(): Promise<Provider[]> {
     .map(toProvider);
 }
 
-export async function discover(opts: { type: MediaType; genres?: number[]; maxRuntime?: number; providers?: number[]; page?: number }): Promise<Media[]> {
+export async function discover(opts: { type: MediaType; genres?: number[]; maxRuntime?: number; providers?: number[]; page?: number; yearFrom?: number; yearTo?: number; minRating?: number }): Promise<Media[]> {
+  const dk = opts.type === "movie" ? "primary_release_date" : "first_air_date";
   const d = await tmdb(`discover/${opts.type}`, {
+    [`${dk}.gte`]: opts.yearFrom ? `${opts.yearFrom}-01-01` : undefined,
+    [`${dk}.lte`]: opts.yearTo ? `${opts.yearTo}-12-31` : undefined,
+    "vote_average.gte": opts.minRating || undefined,
     with_genres: opts.genres?.join("|"),
     "with_runtime.lte": opts.type === "movie" ? opts.maxRuntime : undefined,
     with_watch_providers: opts.providers?.length ? opts.providers.join("|") : undefined,
@@ -190,6 +196,36 @@ export async function upcoming(providers: number[]): Promise<(Media & { date: st
 /** ¿Está en alguna de estas plataformas? (para el filtro de Buscar) */
 export async function onPlatforms(m: { id: number; type: MediaType }, mine: number[]): Promise<boolean> {
   try { return (await whereToWatch(m.type, m.id)).stream.some(p => mine.includes(p.id)); } catch { return false; }
+}
+
+/** «Si te gustó esto…»: recomendaciones de TMDB */
+export async function recommendations(type: MediaType, id: number): Promise<Media[]> {
+  const d = await tmdb(`${type}/${id}/recommendations`);
+  return (d.results ?? []).map((r: any) => toMedia(r, type)).filter(Boolean) as Media[];
+}
+
+export type PersonHit = { id: number; name: string; photo: string | null; dept?: string; knownFor: string[] };
+export async function searchPeople(query: string): Promise<PersonHit[]> {
+  if (!query.trim()) return [];
+  const d = await tmdb("search/person", { query, include_adult: "false" });
+  return (d.results ?? []).filter((p: any) => p.popularity > 0.5 || p.profile_path).slice(0, 12).map((p: any) => ({
+    id: p.id, name: p.name, photo: p.profile_path ?? null, dept: p.known_for_department,
+    knownFor: (p.known_for ?? []).map((k: any) => k.title ?? k.name).filter(Boolean).slice(0, 3),
+  }));
+}
+
+export type PersonDetail = { id: number; name: string; photo: string | null; bio?: string; birthday?: string; place?: string; dept?: string; acting: Media[]; directing: Media[] };
+export async function person(id: number): Promise<PersonDetail> {
+  const d = await tmdb(`person/${id}`, { append_to_response: "combined_credits" });
+  const rank = (a: any, b: any) => (b.vote_count ?? 0) - (a.vote_count ?? 0);
+  const uniq = (arr: Media[]) => arr.filter((m, i) => arr.findIndex(x => x.id === m.id && x.type === m.type) === i);
+  const cast = (d.combined_credits?.cast ?? []).filter((c: any) => !(c.genre_ids ?? []).some((g: number) => g === 10767 || g === 10763)).sort(rank);
+  const crew = (d.combined_credits?.crew ?? []).filter((c: any) => c.job === "Director" || c.job === "Creator" || c.department === "Writing").sort(rank);
+  return {
+    id: d.id, name: d.name, photo: d.profile_path ?? null, bio: d.biography || undefined, birthday: d.birthday ?? undefined, place: d.place_of_birth ?? undefined, dept: d.known_for_department,
+    acting: uniq(cast.map((r: any) => toMedia(r)).filter(Boolean) as Media[]).slice(0, 40),
+    directing: uniq(crew.map((r: any) => toMedia(r)).filter(Boolean) as Media[]).slice(0, 30),
+  };
 }
 
 // ─── Ir a la plataforma ─────────────────────────────────────────────────────

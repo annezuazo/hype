@@ -39,10 +39,14 @@ export interface Detail extends Media {
   lastEpisode?: { s: number; e: number; air?: string; name?: string };
   release?: string;
   cast: string[];
+  castPeople?: { id: number; name: string }[];
+  directors?: { id: number; name: string }[];
   where: WhereToWatch;
 }
 
 export interface Episode { n: number; name: string; runtime?: number; air?: string }
+
+export interface Reminder { id: number; type: MediaType; title: string; poster?: string | null; date: string; label: string }
 
 export interface InboxItem {
   id: string;
@@ -75,7 +79,7 @@ export interface RadarItem {
 }
 
 export type Screen = "bienvenida" | "cuenta" | "plataformas" | "inicio" | "buscar" | "detalle" | "quevemos" | "radar" | "ajustes"
-  | "opiniones" | "wrapped" | "match" | "amigos" | "vistos" | "perfil" | "calendario" | "avisos" | "listas" | "lista" | "compensa" | "noche-crear" | "noche";
+  | "opiniones" | "wrapped" | "match" | "amigos" | "vistos" | "perfil" | "calendario" | "avisos" | "listas" | "lista" | "compensa" | "noche-crear" | "noche" | "persona";
 
 /** Algo que has visto (y, si le pones nota, tu opinión pública) */
 export interface WatchedItem {

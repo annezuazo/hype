@@ -6,6 +6,7 @@ import { I, Poster, ProviderBadge } from "../components/ui";
 import { OpinionesPreview, SeenCard, useHypeScore } from "./Social";
 import { PorDondeVas } from "./Capitulos";
 import { AddToList, PlanButton } from "./Listas";
+import { Parecidas, RemindButton } from "./Descubrir";
 
 export function ProviderRow({ p, mine, href }: { p: Provider; mine: boolean; href?: string }) {
   const body = (
@@ -26,6 +27,21 @@ export function ProviderRow({ p, mine, href }: { p: Provider; mine: boolean; hre
   return href
     ? <a href={href} target="_blank" rel="noopener noreferrer" style={style} aria-label={`Ver en ${p.name}`}>{body}</a>
     : <div style={style}>{body}</div>;
+}
+
+/** Reparto y dirección: se toca un nombre y se abre su ficha */
+function People({ d }: { d: Detail }) {
+  const { setPersonId, go } = useHype();
+  const all = [...(d.directors ?? []).map(p => ({ ...p, role: d.type === "tv" ? "Creación" : "Dirección" })), ...(d.castPeople ?? []).map(p => ({ ...p, role: "" }))];
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      {all.map(p => (
+        <button key={`${p.id}-${p.role}`} className="tap chip" onClick={() => { setPersonId(p.id); go("persona"); }} style={{ padding: "6px 11px", fontSize: 12.5 }}>
+          {p.name}{p.role && <span className="muted" style={{ fontWeight: 600 }}> · {p.role}</span>}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function Detalle() {
@@ -171,6 +187,7 @@ export function Detalle() {
           </div>
 
           {!showcase && !seen && d && d.type === "tv" && (d.seasonList?.length ?? 0) > 0 && <PorDondeVas d={d} />}
+          {!showcase && !seen && <RemindButton d={d} />}
 
           {d && d.genres.length > 0 && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 24 }}>{d.genres.map(g => <span key={g} className="chip" style={{ padding: "6px 11px", fontSize: 12 }}>{g}</span>)}</div>
@@ -179,11 +196,12 @@ export function Detalle() {
           {d && d.cast.length > 0 && (
             <div style={{ marginTop: 18, paddingBottom: showcase ? 30 : 0 }}>
               <div className="label" style={{ marginBottom: 6 }}>Reparto</div>
-              <div style={{ fontSize: 14 }}>{d.cast.join(" · ")}</div>
+              {showcase || !d.castPeople?.length ? <div style={{ fontSize: 14 }}>{d.cast.join(" · ")}</div> : <People d={d} />}
             </div>
           )}
           {failed && <div className="muted" style={{ padding: "20px 0" }}>No hemos podido cargar la ficha. Revisa la conexión.</div>}
           {!showcase && <OpinionesPreview m={m} refresh={refresh} />}
+          {!showcase && <div style={{ paddingBottom: 26 }}><Parecidas m={m} /></div>}
         </div>
       </div>
     </div>
