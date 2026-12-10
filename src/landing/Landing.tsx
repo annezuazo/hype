@@ -218,6 +218,7 @@ export function Landing() {
             <button type="button" aria-pressed={lang === "eu"} onClick={() => setLang("eu")}>EUS</button>
             <button type="button" aria-pressed={lang === "en"} onClick={() => setLang("en")}>EN</button>
           </div>
+          <a className="hl-btn hl-btn-line sm" href="/app">{t("nav.try")}</a>
           <a className="hl-btn hl-btn-fire sm" href="#descarga">{t("nav.desc")}</a>
         </div>
       </header>

@@ -7,6 +7,7 @@ const es = {
   "nav.como": "Cómo funciona",
   "nav.que": "¿Qué vemos?",
   "nav.desc": "Descárgala",
+  "nav.try": "Pruébala",
 
   "h.tag": "Que no se te escape ni un estreno.",
   "h.sub": "Guarda las series y pelis que te dan hype. Te decimos dónde verlas y te avisamos en cuanto llegan a tus plataformas.",
@@ -73,6 +74,7 @@ const eu: typeof es = {
   "nav.como": "Nola dabil",
   "nav.que": "Zer ikusi?",
   "nav.desc": "Deskargatu",
+  "nav.try": "Probatu",
 
   "h.tag": "Estreinaldirik ez zaizu ihes egingo.",
   "h.sub": "Gorde hype ematen dizuten telesailak eta filmak. Non ikusi esango dizugu, eta zure plataformetara iristen direnean abisatuko dizugu.",
@@ -139,6 +141,7 @@ const en: typeof es = {
   "nav.como": "How it works",
   "nav.que": "What to watch?",
   "nav.desc": "Get it",
+  "nav.try": "Try it",
 
   "h.tag": "Never miss a release again.",
   "h.sub": "Save the shows and movies you're hyped about. We'll tell you where to watch them and let you know the moment they land on your platforms.",
