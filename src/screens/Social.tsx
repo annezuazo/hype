@@ -4,7 +4,7 @@ import type { Detail, Media, WatchedItem } from "../types";
 import { CATEGORIES } from "../genres";
 import { Header, I, Poster } from "../components/ui";
 import { drawShare, shareImage, type ShareKind } from "../lib/wrappedImage";
-import { PersonRow, SearchBox, usePeopleSearch } from "../components/People";
+import { loadFriends, PersonRow, SearchBox, usePeopleSearch } from "../components/People";
 
 // ─── Piezas comunes ──────────────────────────────────────────────────────────
 
@@ -717,7 +717,7 @@ export function Amigos() {
     (async () => {
       if (!following.length) { setPeople([]); setFeed([]); setPlans([]); return; }
       const [{ data: p }, { data: f }, { data: pl }] = await Promise.all([
-        cloud.from("public_profiles").select("*").in("id", following),
+        loadFriends(cloud, following).then(data => ({ data })),
         cloud.from("watched").select("id,user_id,title,poster,tmdb_id,media_type,rating,updated_at").in("user_id", following).not("rating", "is", null).order("updated_at", { ascending: false }).limit(20),
         cloud.rpc("friends_plans"),
       ]);

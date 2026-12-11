@@ -34,13 +34,21 @@ export function usePeopleSearch(q: string) {
 }
 
 /** Tus amigos (a quien sigues), con nombre y foto */
+/** La gente que sigues, también la que aún no ha puesto nombre (my_friends en buscar-amigos.sql) */
+export async function loadFriends(cloud: NonNullable<ReturnType<typeof useHype>["cloud"]>, following: string[]): Promise<Person[]> {
+  const { data, error } = await cloud.rpc("my_friends");
+  if (!error && Array.isArray(data)) return (data as Person[]).filter(p => following.includes(p.id));
+  const { data: ps } = await cloud.from("public_profiles").select("*").in("id", following).order("name");
+  return (ps as Person[]) ?? [];
+}
+
 export function useFriends() {
   const { cloud, following } = useHype();
   const [list, setList] = useState<Person[] | null>(null);
   useEffect(() => {
     if (!cloud) return;
     if (!following.length) { setList([]); return; }
-    cloud.from("public_profiles").select("*").in("id", following).order("name").then(({ data }) => setList((data as Person[]) ?? []));
+    loadFriends(cloud, following).then(setList);
   }, [cloud, following]);
   return list;
 }

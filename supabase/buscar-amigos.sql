@@ -35,3 +35,20 @@ language sql stable security definer set search_path = public, extensions as $$
 $$;
 revoke execute on function public.search_people(text) from public, anon;
 grant execute on function public.search_people(text) to authenticated;
+
+-- La gente a la que sigues, aunque aún no haya puesto nombre (sale la primera parte de su correo)
+create or replace function public.my_friends()
+returns table (id uuid, name text, hue integer, avatar text)
+language sql stable security definer set search_path = public, auth as $$
+  select u.id,
+         coalesce(p.name, initcap(split_part(u.email, '@', 1))),
+         coalesce(p.hue, 20),
+         to_jsonb(p) ->> 'avatar'
+  from public.follows f
+  join auth.users u on u.id = f.followee
+  left join public.public_profiles p on p.id = u.id
+  where f.follower = auth.uid()
+  order by 2;
+$$;
+revoke execute on function public.my_friends() from public, anon;
+grant execute on function public.my_friends() to authenticated;
