@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 // Claves en Vercel → Settings → Environment Variables (tipo Config, son públicas):
@@ -20,11 +21,11 @@ export const cloud: SupabaseClient | null =
 
 export function authError(msg: string) {
   const m = msg.toLowerCase();
-  if (m.includes("invalid login")) return "Correo o contraseña incorrectos.";
-  if (m.includes("already registered") || m.includes("already been registered")) return "Ya hay una cuenta con ese correo. Entra con ella.";
-  if (m.includes("email not confirmed")) return "Confirma tu correo: te enviamos un enlace al registrarte.";
-  if (m.includes("rate limit")) return "Demasiados intentos. Espera un minuto y vuelve a probar.";
-  if (m.includes("password")) return "La contraseña no vale: mínimo 8 caracteres y un número.";
-  if (m.includes("fetch")) return "Sin conexión. Revisa internet y vuelve a probar.";
-  return "Algo ha fallado: " + msg;
+  if (m.includes("invalid login")) return tr("Correo o contraseña incorrectos.");
+  if (m.includes("already registered") || m.includes("already been registered")) return tr("Ya hay una cuenta con ese correo. Entra con ella.");
+  if (m.includes("email not confirmed")) return tr("Confirma tu correo: te enviamos un enlace al registrarte.");
+  if (m.includes("rate limit")) return tr("Demasiados intentos. Espera un minuto y vuelve a probar.");
+  if (m.includes("password")) return tr("La contraseña no vale: mínimo 8 caracteres y un número.");
+  if (m.includes("fetch")) return tr("Sin conexión. Revisa internet y vuelve a probar.");
+  return tr("Algo ha fallado: {0}", msg);
 }

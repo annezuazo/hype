@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 // Imagen para compartir el Wrapped (formato historia 9:16, 1080×1920).
 // Se dibuja en un canvas y se comparte como foto: Instagram, WhatsApp, TikTok o guardar.
 
@@ -89,7 +90,7 @@ export async function drawShare(d: ShareData, kind: ShareKind): Promise<Blob | n
 
   if (kind === "horas") {
     c.font = `700 56px ${SANS}`;
-    c.fillText(`${d.name} se ha pasado`, 90, 640);
+    c.fillText(tr("{0} se ha pasado", d.name), 90, 640);
     const n = String(d.hours);
     let size = 420;
     c.font = `900 ${size}px ${DISPLAY}`;
@@ -97,9 +98,9 @@ export async function drawShare(d: ShareData, kind: ShareKind): Promise<Blob | n
     c.fillText(n, 70, 640 + size * 0.95);
     c.font = `800 70px ${DISPLAY}`;
     let y = 640 + size * 0.95 + 110;
-    for (const l of lines(c, `hora${d.hours === 1 ? "" : "s"} viendo series y pelis`, W - 180)) { c.fillText(l, 90, y); y += 84; }
+    for (const l of lines(c, tr("hora{0} viendo series y pelis", d.hours === 1 ? "" : "s"), W - 180)) { c.fillText(l, 90, y); y += 84; }
     // Tarjetas
-    const cards: [number, string][] = [[d.count, "títulos"], [d.series, "series"], [d.movies, "pelis"]];
+    const cards: [number, string][] = [[d.count, tr("títulos")], [d.series, tr("series")], [d.movies, tr("pelis")]];
     const cw = (W - 180 - 40) / 3;
     cards.forEach(([v, l], i) => {
       const x = 90 + i * (cw + 20), top = H - 470;
@@ -111,12 +112,12 @@ export async function drawShare(d: ShareData, kind: ShareKind): Promise<Blob | n
 
   if (kind === "top") {
     c.font = `700 48px ${SANS}`; c.fillStyle = "#c9b5aa";
-    c.fillText(d.genre ? "Mi género del año" : "Mi año", 90, 420);
+    c.fillText(d.genre ? tr("Mi género del año") : tr("Mi año"), 90, 420);
     c.fillStyle = "#ff5a1f"; c.font = `900 120px ${DISPLAY}`;
     let y = 545;
-    for (const l of lines(c, d.genre ?? "Variado", W - 180).slice(0, 2)) { c.fillText(l, 84, y); y += 128; }
+    for (const l of lines(c, d.genre ?? tr("Variado"), W - 180).slice(0, 2)) { c.fillText(l, 84, y); y += 128; }
     c.fillStyle = "#c9b5aa"; c.font = `800 34px ${SANS}`;
-    c.fillText(`MI TOP ${Math.min(5, d.top.length)}`.split("").join(String.fromCharCode(8202)), 90, y + 30);
+    c.fillText(tr("MI TOP {0}", Math.min(5, d.top.length)).split("").join(String.fromCharCode(8202)), 90, y + 30);
     const imgs = await Promise.all(d.top.slice(0, 5).map(t => loadImg(IMG(t.poster, "w185"))));
     let ty = y + 90;
     d.top.slice(0, 5).forEach((t, i) => {
@@ -138,7 +139,7 @@ export async function drawShare(d: ShareData, kind: ShareKind): Promise<Blob | n
 
   if (kind === "persona") {
     c.font = `700 56px ${SANS}`;
-    c.fillText(`${d.name} este año ha sido…`, 90, 560);
+    c.fillText(tr("{0} este año ha sido…", d.name), 90, 560);
     const top = 640, h = 760;
     c.fillStyle = "#ffd23f"; roundRect(c, 90, top, W - 180, h, 64); c.fill();
     c.fillStyle = "#1c100b"; c.font = `800 32px ${SANS}`;
@@ -150,7 +151,7 @@ export async function drawShare(d: ShareData, kind: ShareKind): Promise<Blob | n
     y += 20;
     for (const l of lines(c, d.persona.text, W - 300).slice(0, 4)) { c.fillText(l, 150, y); y += 60; }
     c.fillStyle = "#fff3ec"; c.font = `800 48px ${SANS}`;
-    if (d.genre) c.fillText(`${d.genre} · ${d.count} título${d.count === 1 ? "" : "s"}`, 90, top + h + 120);
+    if (d.genre) c.fillText((d.count === 1 ? tr("{0} · 1 título", d.genre) : tr("{0} · {1} títulos", d.genre, d.count)), 90, top + h + 120);
   }
 
   return new Promise(res => cv.toBlob(b => res(b), "image/png"));

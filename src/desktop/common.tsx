@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 // Piezas comunes de la versión de escritorio
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -17,13 +18,13 @@ export function Trailer({ id, sound }: { id: string; sound: boolean }) {
   }, [sound]);
   return (
     <div className="d-video" aria-hidden>
-      <iframe ref={ref} tabIndex={-1} title="Tráiler" allow="autoplay; encrypted-media"
+      <iframe ref={ref} tabIndex={-1} title={tr("Tráiler")} allow="autoplay; encrypted-media"
         src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&controls=0&loop=1&playlist=${id}&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&disablekb=1&enablejsapi=1&hl=es&origin=${encodeURIComponent(location.origin)}`} />
     </div>
   );
 }
 export const SoundBtn = ({ on, set }: { on: boolean; set: (v: boolean) => void }) => (
-  <button className="tap d-round" onClick={() => set(!on)} aria-label={on ? "Quitar el sonido" : "Poner el sonido"} aria-pressed={on}>
+  <button className="tap d-round" onClick={() => set(!on)} aria-label={on ? tr("Quitar el sonido") : tr("Poner el sonido")} aria-pressed={on}>
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
       <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" />{on ? <><path d="M16.5 8.5a5 5 0 0 1 0 7" /><path d="M19 6a8.5 8.5 0 0 1 0 12" /></> : <><path d="M17 9l5 5" /><path d="M22 9l-5 5" /></>}
     </svg>
@@ -67,15 +68,15 @@ export function Preview({ h, close }: { h: NonNullable<Hover>; close: () => void
       </div>
       <div style={{ padding: 14, display: "grid", gap: 10 }}>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          {on?.href && <a className="d-round d-light" href={on.href} target="_blank" rel="noopener noreferrer" aria-label={`Ver en ${on.p.name}`} title={`Ver en ${on.p.name}`}><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><path d="M7 4l13 8-13 8z" fill="currentColor" /></svg></a>}
-          <button className="tap d-round d-fire" onClick={() => !inRadar(m) && addToRadar(m, d?.where.stream ?? [])} aria-label="Me da HYPE" title={inRadar(m) ? "En tu radar" : "Me da HYPE"} aria-pressed={inRadar(m)}><span style={{ width: 18, height: 18, display: "grid" }}>{inRadar(m) ? I.check : I.flame}</span></button>
-          <button className="tap d-round" disabled={!d || seen} onClick={() => d && markWatched(d)} aria-label="La he visto" title={seen ? "Ya la has visto" : "La he visto"} style={seen ? { background: "var(--flash)", color: "var(--on-flash)", borderColor: "transparent" } : undefined}><span style={{ width: 16, height: 16, display: "grid" }}>{I.check}</span></button>
-          <button className="tap d-round" onClick={() => { close(); open(m); }} aria-label="Más información" title="Más información" style={{ marginLeft: "auto", transform: "rotate(-90deg)" }}><span style={{ width: 16, height: 16, display: "grid" }}>{I.back}</span></button>
+          {on?.href && <a className="d-round d-light" href={on.href} target="_blank" rel="noopener noreferrer" aria-label={tr("Ver en {0}", on.p.name)} title={tr("Ver en {0}", on.p.name)}><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><path d="M7 4l13 8-13 8z" fill="currentColor" /></svg></a>}
+          <button className="tap d-round d-fire" onClick={() => !inRadar(m) && addToRadar(m, d?.where.stream ?? [])} aria-label={tr("Me da HYPE")} title={inRadar(m) ? tr("En tu radar") : tr("Me da HYPE")} aria-pressed={inRadar(m)}><span style={{ width: 18, height: 18, display: "grid" }}>{inRadar(m) ? I.check : I.flame}</span></button>
+          <button className="tap d-round" disabled={!d || seen} onClick={() => d && markWatched(d)} aria-label={tr("La he visto")} title={seen ? tr("Ya la has visto") : tr("La he visto")} style={seen ? { background: "var(--flash)", color: "var(--on-flash)", borderColor: "transparent" } : undefined}><span style={{ width: 16, height: 16, display: "grid" }}>{I.check}</span></button>
+          <button className="tap d-round" onClick={() => { close(); open(m); }} aria-label={tr("Más información")} title={tr("Más información")} style={{ marginLeft: "auto", transform: "rotate(-90deg)" }}><span style={{ width: 16, height: 16, display: "grid" }}>{I.back}</span></button>
         </div>
         <div style={{ font: "800 16px var(--display)", letterSpacing: "-.02em" }}>{m.title}</div>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", font: "700 12.5px var(--sans)", color: "var(--mid)" }}>
           {m.rating ? <span style={{ color: "var(--flash)" }}>★ {m.rating.toFixed(1)}</span> : null}
-          <span>{m.type === "movie" ? "Peli" : "Serie"}{m.year ? ` · ${m.year}` : ""}</span>
+          <span>{m.type === "movie" ? tr("Peli") : tr("Serie")}{m.year ? ` · ${m.year}` : ""}</span>
           {on && <ProviderBadge p={on.p} size={20} />}
         </div>
         {d && d.genres.length > 0 && <div className="muted" style={{ fontSize: 12 }}>{d.genres.slice(0, 3).join(" · ")}</div>}
@@ -99,9 +100,9 @@ export function Row({ title, sub, children, action }: { title: string; sub?: str
     <section className="d-row">
       <div className="d-row-head"><h2>{title}</h2>{sub && <span className="muted">{sub}</span>}<span style={{ marginLeft: "auto" }}>{action}</span></div>
       <div className="d-row-wrap">
-        <button className="d-arrow left" onClick={() => scroll(-1)} aria-label="Anteriores"><span style={{ width: 22, height: 22, display: "grid" }}>{I.back}</span></button>
+        <button className="d-arrow left" onClick={() => scroll(-1)} aria-label={tr("Anteriores")}><span style={{ width: 22, height: 22, display: "grid" }}>{I.back}</span></button>
         <div ref={ref} className="d-row-list">{children}</div>
-        <button className="d-arrow right" onClick={() => scroll(1)} aria-label="Siguientes"><span style={{ width: 22, height: 22, display: "grid", transform: "rotate(180deg)" }}>{I.back}</span></button>
+        <button className="d-arrow right" onClick={() => scroll(1)} aria-label={tr("Siguientes")}><span style={{ width: 22, height: 22, display: "grid", transform: "rotate(180deg)" }}>{I.back}</span></button>
       </div>
     </section>
   );

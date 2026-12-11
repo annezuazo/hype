@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Detail, InboxItem, Media, MediaType, Provider, RadarItem, Reminder, Screen, WatchedItem } from "./types";
 import type { User } from "@supabase/supabase-js";
@@ -154,7 +155,7 @@ function useHypeState(showcase: boolean) {
     setRadar(p => (p.some(r => r.id === m.id && r.type === m.type) ? p : [item, ...p]));
     if (cloud && userId) cloud.from("radar").upsert(toRow(item, userId), { onConflict: "user_id,media_type,tmdb_id" }).then();
     if (stream.length) setAvail(a => ({ ...a, [keyOf(m)]: stream }));
-    notify({ title: "Añadida a tu radar", text: stream.length ? `«${m.title}» ya se puede ver. La tienes guardada.` : `Te avisamos en cuanto «${m.title}» llegue a una plataforma.` });
+    notify({ title: tr("Añadida a tu radar"), text: stream.length ? tr("«{0}» ya se puede ver. La tienes guardada.", m.title) : tr("Te avisamos en cuanto «{0}» llegue a una plataforma.", m.title) });
   }, [setRadar, notify, cloud, userId]);
 
   const removeFromRadar = useCallback((m: { id: number; type: MediaType }) => {
@@ -190,16 +191,16 @@ function useHypeState(showcase: boolean) {
     }
     addInbox(arrivals.map(a => ({
       id: `llega-${keyOf(a.item)}-${a.prov.id}`, kind: "llega" as const, at: Date.now(),
-      title: `¡Ya está! ${a.item.title}`, text: `Acaba de llegar a ${a.prov.name}.`,
+      title: tr("¡Ya está! {0}", a.item.title), text: tr("Acaba de llegar a {0}.", a.prov.name),
       poster: a.item.poster, provider: a.prov, media: { id: a.item.id, type: a.item.type, title: a.item.title, poster: a.item.poster },
     })));
     if (arrivals.length) {
       const first = arrivals[0];
       notify({
-        title: "¡HYPE! Ya está",
+        title: tr("¡HYPE! Ya está"),
         text: arrivals.length === 1
-          ? `«${first.item.title}» acaba de llegar a ${first.prov.name}.`
-          : `«${first.item.title}» y ${arrivals.length - 1} más acaban de llegar a tus plataformas.`,
+          ? tr("«{0}» acaba de llegar a {1}.", first.item.title, first.prov.name)
+          : tr("«{0}» y {1} más acaban de llegar a tus plataformas.", first.item.title, arrivals.length - 1),
         onTap: () => tab("radar"),
         ms: 7000,
       });
@@ -226,14 +227,14 @@ function useHypeState(showcase: boolean) {
       const media = { id: x.tmdb_id, type: x.media_type as MediaType, title: x.title, poster: x.poster };
       if (x.to_user === userId) {
         const p = P.get(x.from_user);
-        const who = { id: x.from_user, name: p?.name ?? "Alguien", hue: p?.hue ?? 20, avatar: p?.avatar ?? null };
-        items.push({ id: `plan-${x.id}`, kind: "plan", at: Date.parse(x.created_at), title: `${who.name} quiere ver «${x.title}» contigo`, text: "¿Te apuntas?", media, poster: x.poster, planId: x.id, who, answer: x.status === "pendiente" ? undefined : x.status, listId: x.list_id });
+        const who = { id: x.from_user, name: p?.name ?? tr("Alguien"), hue: p?.hue ?? 20, avatar: p?.avatar ?? null };
+        items.push({ id: `plan-${x.id}`, kind: "plan", at: Date.parse(x.created_at), title: tr("{0} quiere ver «{1}» contigo", who.name, x.title), text: tr("¿Te apuntas?"), media, poster: x.poster, planId: x.id, who, answer: x.status === "pendiente" ? undefined : x.status, listId: x.list_id });
       } else if (x.status !== "pendiente") {
         const p = P.get(x.to_user);
-        const who = { id: x.to_user, name: p?.name ?? "Alguien", hue: p?.hue ?? 20, avatar: p?.avatar ?? null };
+        const who = { id: x.to_user, name: p?.name ?? tr("Alguien"), hue: p?.hue ?? 20, avatar: p?.avatar ?? null };
         items.push(x.status === "si"
-          ? { id: `resp-${x.id}`, kind: "respuesta", at: Date.parse(x.answered_at ?? x.created_at), title: `¡${who.name} se apunta!`, text: `«${x.title}» ya está en vuestra lista.`, media, poster: x.poster, who, listId: x.list_id }
-          : { id: `resp-${x.id}`, kind: "respuesta", at: Date.parse(x.answered_at ?? x.created_at), title: `${who.name} no puede esta vez`, text: `«${x.title}». Proponedlo otro día.`, media, poster: x.poster, who });
+          ? { id: `resp-${x.id}`, kind: "respuesta", at: Date.parse(x.answered_at ?? x.created_at), title: tr("¡{0} se apunta!", who.name), text: tr("«{0}» ya está en vuestra lista.", x.title), media, poster: x.poster, who, listId: x.list_id }
+          : { id: `resp-${x.id}`, kind: "respuesta", at: Date.parse(x.answered_at ?? x.created_at), title: tr("{0} no puede esta vez", who.name), text: tr("«{0}». Proponedlo otro día.", x.title), media, poster: x.poster, who });
       }
     }
     addInbox(items);
@@ -264,7 +265,7 @@ function useHypeState(showcase: boolean) {
     if (showcase) return;
     const t = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
     addInbox(Object.values(reminders).filter(r => r.date === t).map(r => ({
-      id: `recuerdo-${r.type}-${r.id}-${r.date}`, kind: "estreno" as const, at: Date.now(), title: `¡Hoy sale «${r.title}»!`, text: `${r.label}. Te lo recordamos como pediste.`,
+      id: `recuerdo-${r.type}-${r.id}-${r.date}`, kind: "estreno" as const, at: Date.now(), title: tr("¡Hoy sale «{0}»!", r.title), text: tr("{0}. Te lo recordamos como pediste.", r.label),
       poster: r.poster, media: { id: r.id, type: r.type, title: r.title, poster: r.poster },
     })));
   }, [reminders]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -280,15 +281,15 @@ function useHypeState(showcase: boolean) {
     const items: InboxItem[] = [];
     for (const n of data as any[]) {
       const p = P.get(n.owner);
-      const who = { id: n.owner, name: n.owner === userId ? "Tú" : p?.name ?? "Alguien", hue: p?.hue ?? 20, avatar: p?.avatar ?? null };
+      const who = { id: n.owner, name: n.owner === userId ? tr("Tú") : p?.name ?? tr("Alguien"), hue: p?.hue ?? 20, avatar: p?.avatar ?? null };
       if (n.owner !== userId && Date.now() - Date.parse(n.created_at) < 14 * 3600e3)
-        items.push({ id: `noche-${n.id}`, kind: "noche", at: Date.parse(n.created_at), title: `${who.name} te invita a elegir qué ver`, text: `Esta noche, en grupo (${n.members.length} personas). Desliza y mira en cuál coincidís.`, nightId: n.id, who });
+        items.push({ id: `noche-${n.id}`, kind: "noche", at: Date.parse(n.created_at), title: tr("{0} te invita a elegir qué ver", who.name), text: tr("Esta noche, en grupo ({0} personas). Desliza y mira en cuál coincidís.", n.members.length), nightId: n.id, who });
       if (n.status === "elegida" && n.chosen) {
         const c = n.chosen;
         seenLocal({ id: c.id, type: c.type, title: c.title, year: c.year, poster: c.poster, minutes: c.minutes, genres: c.genres });
         const at = Date.parse(n.chosen_at ?? n.created_at);
         if (Date.now() - at > 8 * 3600e3)
-          items.push({ id: `valorar-${n.id}`, kind: "valorar", at: at + 8 * 3600e3, title: `¿Qué os pareció «${c.title}»?`, text: `La visteis en grupo (${n.members.length} personas). Ponle tu nota.`, media: { id: c.id, type: c.type, title: c.title, poster: c.poster }, poster: c.poster });
+          items.push({ id: `valorar-${n.id}`, kind: "valorar", at: at + 8 * 3600e3, title: tr("¿Qué os pareció «{0}»?", c.title), text: tr("La visteis en grupo ({0} personas). Ponle tu nota.", n.members.length), media: { id: c.id, type: c.type, title: c.title, poster: c.poster }, poster: c.poster });
       }
     }
     addInbox(items);
@@ -330,7 +331,7 @@ function useHypeState(showcase: boolean) {
         const { data: who, error: fe } = await cloud.rpc("accept_invite", { inviter: friend });
         if (!fe && who) {
           setFollowing(f => (f.includes(friend) ? f : [...f, friend]));
-          notify({ title: `Ahora tú y ${who} os seguís`, text: "Ya podéis ver lo que veis y proponeros planes.", onTap: () => go("amigos"), ms: 6000 });
+          notify({ title: tr("Ahora tú y {0} os seguís", who), text: tr("Ya podéis ver lo que veis y proponeros planes."), onTap: () => go("amigos"), ms: 6000 });
         }
       }
     }
@@ -341,8 +342,8 @@ function useHypeState(showcase: boolean) {
     const { data: name, error: je } = await cloud.rpc("join_list", { l: id });
     if (!je && name) {
       setListId(id); setStack(["inicio"]); setScreen("lista");
-      notify({ title: "Te has unido a la lista", text: `«${name}». Ya podéis añadir cosas entre todos.` });
-    } else notify({ title: "No hemos encontrado esa lista", text: "Puede que la hayan borrado." });
+      notify({ title: tr("Te has unido a la lista"), text: tr("«{0}». Ya podéis añadir cosas entre todos.", name) });
+    } else notify({ title: tr("No hemos encontrado esa lista"), text: tr("Puede que la hayan borrado.") });
   };
 
   // ─── Sesión ───────────────────────────────────────────────────────────────
@@ -420,12 +421,12 @@ function useHypeState(showcase: boolean) {
         const { data: ps } = await db.from("public_profiles").select("id,name").in("id", nuevos.map((f: any) => f.follower));
         addInbox(nuevos.map((f: any) => ({
           id: `fan-${f.follower}`, kind: "seguidor" as const, at: Date.parse(f.created_at) || Date.now(),
-          title: `${(ps ?? []).find((p: any) => p.id === f.follower)?.name ?? "Alguien"} ahora te sigue`, text: "Mira qué le gusta y síguele tú también.",
+          title: tr("{0} ahora te sigue", (ps ?? []).find((p: any) => p.id === f.follower)?.name ?? "Alguien"), text: tr("Mira qué le gusta y síguele tú también."),
         })));
       });
       if (cancelled) return;
       if (e1 || e2) {
-        notify({ title: "Sin conexión", text: "No hemos podido cargar tus datos. Revisa la conexión." });
+        notify({ title: tr("Sin conexión"), text: tr("No hemos podido cargar tus datos. Revisa la conexión.") });
         if (screenRef.current === "bienvenida" || screenRef.current === "cuenta") tab("inicio");
         return;
       }
@@ -512,16 +513,16 @@ function useHypeState(showcase: boolean) {
   /** Guarda tu nombre y, si lo pasas, tu foto (null = quitarla). "noavatar": el nombre sí, la foto no (falta el SQL) */
   /** Por qué no se ha podido guardar el nombre, en palabras normales */
   const nameErrorText = (e: { code?: string; message?: string } | null): string => {
-    if (!e) return "Revisa la conexión y vuelve a probar.";
+    if (!e) return tr("Revisa la conexión y vuelve a probar.");
     const m = `${e.code ?? ""} ${e.message ?? ""}`;
-    if (/JWT|expired|401|PGRST301/i.test(m)) return "Tu sesión ha caducado. Sal de tu cuenta, vuelve a entrar y prueba otra vez.";
-    if (/42P01|does not exist|PGRST205/i.test(m)) return "Falta un paso en Supabase: la tabla de nombres no existe (social.sql).";
-    if (/42501|row-level security|permission denied/i.test(m)) return "Supabase no deja guardar (permisos). Vuelve a pegar social.sql.";
-    if (/23514|check constraint/i.test(m)) return "El nombre tiene que tener entre 2 y 30 letras.";
-    return `Error de Supabase: ${e.message ?? e.code}`;
+    if (/JWT|expired|401|PGRST301/i.test(m)) return tr("Tu sesión ha caducado. Sal de tu cuenta, vuelve a entrar y prueba otra vez.");
+    if (/42P01|does not exist|PGRST205/i.test(m)) return tr("Falta un paso en Supabase: la tabla de nombres no existe (social.sql).");
+    if (/42501|row-level security|permission denied/i.test(m)) return tr("Supabase no deja guardar (permisos). Vuelve a pegar social.sql.");
+    if (/23514|check constraint/i.test(m)) return tr("El nombre tiene que tener entre 2 y 30 letras.");
+    return tr("Error de Supabase: {0}", e.message ?? e.code);
   };
   const setPublicName = useCallback(async (name: string, photo?: string | null): Promise<true | "noavatar" | "taken" | { error: string }> => {
-    if (!cloud || !userId) return { error: "No has entrado con tu cuenta." };
+    if (!cloud || !userId) return { error: tr("No has entrado con tu cuenta.") };
     // Dos personas no pueden llamarse igual (nombres-unicos.sql)
     const { data: free } = await cloud.rpc("name_available", { n: name.trim() });
     if (free === false) return "taken";
@@ -574,11 +575,11 @@ function useHypeState(showcase: boolean) {
     if (!cloud) return { ok: false };
     if (name?.trim()) {
       const { data: free } = await cloud.rpc("name_available", { n: name.trim() });
-      if (free === false) return { ok: false, message: `Ya hay alguien que se llama «${name.trim()}». Elige otro nombre.` };
+      if (free === false) return { ok: false, message: tr("Ya hay alguien que se llama «{0}». Elige otro nombre.", name.trim()) };
     }
     const { data, error } = await cloud.auth.signUp({ email, password, options: { emailRedirectTo: location.origin, data: name?.trim() ? { name: name.trim().slice(0, 30) } : undefined } });
     if (error) return { ok: false, message: authError(error.message) };
-    if (data.user && data.user.identities?.length === 0) return { ok: false, message: "Ya hay una cuenta con ese correo. Entra con ella." };
+    if (data.user && data.user.identities?.length === 0) return { ok: false, message: tr("Ya hay una cuenta con ese correo. Entra con ella.") };
     if (!data.session) return { ok: true, needsConfirm: true };
     return { ok: true };
   }, [cloud]);

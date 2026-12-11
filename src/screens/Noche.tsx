@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IMG, discover, providerLink, whereToWatch } from "../api";
 import { useHype } from "../store";
@@ -13,7 +14,7 @@ type Item = { id: number; type: MediaType; title: string; year?: string; poster?
 type Night = { id: string; owner: string; members: string[]; kind: "any" | MediaType; providers: number[]; items: Item[]; status: "abierta" | "elegida"; chosen: Item | null; created_at: string };
 type Vote = { user_id: string; item: string; yes: boolean };
 const kOf = (i: { type: string; id: number }) => `${i.type}-${i.id}`;
-const MISSING = "Falta un paso en la base de datos: pega esta-noche.sql en Supabase.";
+const MISSING = tr("Falta un paso en la base de datos: pega esta-noche.sql en Supabase.");
 const MOON = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>;
 
 /** Tarjeta de entrada (arriba de «¿Qué vemos?») */
@@ -24,8 +25,8 @@ export function NocheEntrada() {
     <button className="tap" onClick={() => go("noche-crear")} style={{ display: "flex", alignItems: "center", gap: 14, width: "100%", padding: 16, marginBottom: 14, borderRadius: 22, textAlign: "left", color: "var(--ink)", background: "linear-gradient(135deg, #3b2a6a, #1d1411 80%)", border: "1px solid rgba(160,130,255,.35)" }}>
       <span style={{ width: 46, height: 46, borderRadius: 14, background: "rgba(160,130,255,.25)", color: "#d9ccff", display: "grid", placeItems: "center", flexShrink: 0 }}><span style={{ width: 22, height: 22, display: "grid" }}>{MOON}</span></span>
       <span style={{ flex: 1 }}>
-        <span style={{ display: "block", font: "800 16px var(--display)", letterSpacing: "-.02em" }}>Esta noche, en grupo</span>
-        <span style={{ display: "block", fontSize: 12.5, color: "var(--mid)", marginTop: 3 }}>Deslizad a la vez y os decimos en cuál coincidís</span>
+        <span style={{ display: "block", font: "800 16px var(--display)", letterSpacing: "-.02em" }}>{tr("Esta noche, en grupo")}</span>
+        <span style={{ display: "block", fontSize: 12.5, color: "var(--mid)", marginTop: 3 }}>{tr("Deslizad a la vez y os decimos en cuál coincidís")}</span>
       </span>
       <span style={{ width: 16, height: 16, display: "grid", color: "var(--low)", transform: "rotate(180deg)" }}>{I.back}</span>
     </button>
@@ -74,10 +75,10 @@ export function NocheCrear() {
   const [editG, setEditG] = useState(false);
   const kind: "any" | MediaType = f.type === "all" ? "any" : f.type;
   const delGroup = async (id: string, name: string) => {
-    if (!cloud || !confirm(`¿Borrar el grupo «${name}»? La gente sigue siendo tu amiga; solo se borra el grupo.`)) return;
+    if (!cloud || !confirm(tr("¿Borrar el grupo «{0}»? La gente sigue siendo tu amiga; solo se borra el grupo.", name))) return;
     setGroups(gs => (gs ?? []).filter(g => g.id !== id));
     const { error } = await cloud.from("friend_groups").delete().eq("id", id);
-    notify(error ? { title: "No se ha podido borrar" } : { title: "Grupo borrado" });
+    notify(error ? { title: tr("No se ha podido borrar") } : { title: tr("Grupo borrado") });
   };
 
   useEffect(() => {
@@ -90,7 +91,7 @@ export function NocheCrear() {
     return () => clearTimeout(t);
   }, [cloud, user, sel]);
 
-  if (!cloud || !user) return <div className="screen"><Header back title="En grupo" /><div className="pad muted" style={{ padding: 30, textAlign: "center" }}>Necesitas una cuenta para hacerlo en grupo.</div></div>;
+  if (!cloud || !user) return <div className="screen"><Header back title={tr("En grupo")} /><div className="pad muted" style={{ padding: 30, textAlign: "center" }}>{tr("Necesitas una cuenta para hacerlo en grupo.")}</div></div>;
   const P = new Map((friends ?? []).map(fr => [fr.id, fr]));
   const toggle = (id: string) => setSel(s => (s.includes(id) ? s.filter(x => x !== id) : [...s, id]));
   const providers = anywhere ? [] : common ?? [];
@@ -100,7 +101,7 @@ export function NocheCrear() {
     if (save && gname.trim()) await cloud.from("friend_groups").insert({ name: gname.trim().slice(0, 30), members: sel });
     const r = await createNight(cloud, user.id, sel, kind, providers, 1, f);
     setBusy(false);
-    if (!r.id) { notify({ title: "No se ha podido crear", text: MISSING }); return; }
+    if (!r.id) { notify({ title: tr("No se ha podido crear"), text: MISSING }); return; }
     setNightId(r.id); go("noche");
   };
   const names = sel.map(id => P.get(id)?.name ?? "alguien");
@@ -108,31 +109,31 @@ export function NocheCrear() {
   const shown = (friends ?? []).filter(fr => !q.trim() || norm(fr.name).includes(norm(q.trim())));
 
   const where: FilterSection = {
-    key: "donde", title: "Dónde verlo", active: anywhere, value: anywhere ? "Donde sea" : "Las que tenéis todos",
+    key: "donde", title: tr("Dónde verlo"), active: anywhere, value: anywhere ? tr("Donde sea") : tr("Las que tenéis todos"),
     body: (
-      <div role="radiogroup" aria-label="Dónde verlo" style={{ paddingBottom: 8 }}>
-        {([[false, "Las que tenéis todos"], [true, "Donde sea"]] as const).map(([v, l]) => (
+      <div role="radiogroup" aria-label={tr("Dónde verlo")} style={{ paddingBottom: 8 }}>
+        {([[false, tr("Las que tenéis todos")], [true, tr("Donde sea")]] as const).map(([v, l]) => (
           <button key={l} className="tap" role="radio" aria-checked={anywhere === v} onClick={() => setAnywhere(v)}
             style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", minHeight: 46, color: "var(--ink)", font: `${anywhere === v ? 800 : 600} 14.5px var(--sans)`, textAlign: "left" }}>
             {l}<span aria-hidden style={{ width: 22, height: 22, borderRadius: "50%", display: "grid", placeItems: "center", border: anywhere === v ? 0 : "2px solid rgba(255,243,236,.22)", background: anywhere === v ? "var(--flash)" : "transparent", color: "var(--on-flash)", font: "900 12px var(--sans)" }}>{anywhere === v ? "✓" : ""}</span>
           </button>
         ))}
         {!anywhere && <p className="muted" style={{ fontSize: 12.5, margin: "6px 0 4px" }}>
-          {!sel.length ? "Elige con quién y miramos qué plataformas tenéis en común." : common === null ? "Mirando cuáles tenéis…" : common.length ? `En común: ${common.map(id => platformNames[id] ?? "").filter(Boolean).join(", ")}.` : "No tenéis ninguna en común: buscaremos en todas."}
+          {!sel.length ? tr("Elige con quién y miramos qué plataformas tenéis en común.") : common === null ? tr("Mirando cuáles tenéis…") : common.length ? tr("En común: {0}.", common.map(id => platformNames[id] ?? "").filter(Boolean).join(", ")) : tr("No tenéis ninguna en común: buscaremos en todas.")}
         </p>}
       </div>
     ),
   };
-  const secs = filterSections(f, setF, { typeLabels: ["Series y pelis", "Solo series", "Solo pelis"] });
+  const secs = filterSections(f, setF, { typeLabels: [tr("Series y pelis"), tr("Solo series"), tr("Solo pelis")] });
   const allSecs = [secs[0], where, ...secs.slice(1)];
   const activeChips = allSecs.filter(x => x.active);
   const nF = activeChips.length;
 
   return (
     <div className="screen">
-      <Header back title="En grupo" />
+      <Header back title={tr("En grupo")} />
       <div className="pad" style={{ flexShrink: 0, display: "flex", gap: 8 }}>
-        <div style={{ flex: 1, minWidth: 0 }}><SearchBox value={q} onChange={setQ} placeholder="Busca a tus amigos" /></div>
+        <div style={{ flex: 1, minWidth: 0 }}><SearchBox value={q} onChange={setQ} placeholder={tr("Busca a tus amigos")} /></div>
         <FiltersButton n={nF} onClick={() => setShowF(true)} />
       </div>
       {nF > 0 && (
@@ -140,7 +141,7 @@ export function NocheCrear() {
           {activeChips.map(c => (
             <button key={c.key} className="tap chip" onClick={() => setShowF(true)} style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0, padding: "7px 12px", fontSize: 12.5 }}>{c.value}</button>
           ))}
-          <button className="tap" onClick={() => { setF(NO_FILTERS); setAnywhere(false); }} style={{ flexShrink: 0, padding: "7px 10px", font: "800 12.5px var(--sans)", color: "var(--fire-2)" }}>Quitar</button>
+          <button className="tap" onClick={() => { setF(NO_FILTERS); setAnywhere(false); }} style={{ flexShrink: 0, padding: "7px 10px", font: "800 12.5px var(--sans)", color: "var(--fire-2)" }}>{tr("Quitar")}</button>
         </div>
       )}
       <div className="scroll pad" style={{ paddingTop: 16, paddingBottom: 14 }}>
@@ -148,14 +149,14 @@ export function NocheCrear() {
         {!!groups?.length && !q.trim() && (
           <>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
-              <span className="label">Tus grupos</span>
-              <button className="tap" onClick={() => setEditG(v => !v)} style={{ minHeight: 32, font: "800 12.5px var(--sans)", color: "var(--fire-2)" }}>{editG ? "Listo" : "Editar"}</button>
+              <span className="label">{tr("Tus grupos")}</span>
+              <button className="tap" onClick={() => setEditG(v => !v)} style={{ minHeight: 32, font: "800 12.5px var(--sans)", color: "var(--fire-2)" }}>{editG ? tr("Listo") : tr("Editar")}</button>
             </div>
             <div className="hrow chips-row" style={{ gap: 8, margin: "0 -20px 18px" }}>
               {groups.map(g => {
                 const on = g.members.length === sel.length && g.members.every(m => sel.includes(m));
                 return (
-                  <button key={g.id} className={`tap chip${on && !editG ? " on" : ""}`} aria-pressed={on} onClick={() => (editG ? delGroup(g.id, g.name) : setSel(on ? [] : g.members))} aria-label={editG ? `Borrar el grupo ${g.name}` : g.name}
+                  <button key={g.id} className={`tap chip${on && !editG ? " on" : ""}`} aria-pressed={on} onClick={() => (editG ? delGroup(g.id, g.name) : setSel(on ? [] : g.members))} aria-label={editG ? tr("Borrar el grupo {0}", g.name) : g.name}
                     style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 8, paddingLeft: 8, ...(editG ? { borderColor: "#ff5a6e", color: "#ff8a98" } : {}) }}>
                     <span style={{ display: "flex" }}>{g.members.slice(0, 3).map((m, i) => <span key={m} style={{ marginLeft: i ? -8 : 0 }}><Avatar name={P.get(m)?.name ?? "?"} hue={P.get(m)?.hue ?? 20} src={P.get(m)?.avatar} size={22} /></span>)}</span>
                     {g.name}
@@ -166,11 +167,11 @@ export function NocheCrear() {
             </div>
           </>
         )}
-        <div className="label" style={{ marginBottom: 2 }}>Tus amigos</div>
+        <div className="label" style={{ marginBottom: 2 }}>{tr("Tus amigos")}</div>
         {friends === null ? <div className="skel" style={{ height: 160 }} /> : !friends.length ? (
-          <div className="muted" style={{ fontSize: 14, lineHeight: 1.5, padding: "10px 0" }}>Aún no sigues a nadie. <button className="tap" onClick={() => go("amigos")} style={{ color: "var(--fire-2)", font: "800 14px var(--sans)" }}>Busca a tus amigos</button></div>
+          <div className="muted" style={{ fontSize: 14, lineHeight: 1.5, padding: "10px 0" }}>{tr("Aún no sigues a nadie.")} <button className="tap" onClick={() => go("amigos")} style={{ color: "var(--fire-2)", font: "800 14px var(--sans)" }}>{tr("Busca a tus amigos")}</button></div>
         ) : !shown.length ? (
-          <div className="muted" style={{ fontSize: 14, lineHeight: 1.5, padding: "10px 0" }}>No sigues a nadie que se llame «{q.trim()}». <button className="tap" onClick={() => go("amigos")} style={{ color: "var(--fire-2)", font: "800 14px var(--sans)" }}>Búscale en Amigos</button></div>
+          <div className="muted" style={{ fontSize: 14, lineHeight: 1.5, padding: "10px 0" }}>{tr("No sigues a nadie que se llame «")}{q.trim()}». <button className="tap" onClick={() => go("amigos")} style={{ color: "var(--fire-2)", font: "800 14px var(--sans)" }}>{tr("Búscale en Amigos")}</button></div>
         ) : shown.map((fr: Person) => {
           const on = sel.includes(fr.id);
           return (
@@ -185,10 +186,10 @@ export function NocheCrear() {
         {sel.length > 0 && (
           <div style={{ display: "grid", gap: 10, marginTop: 16, padding: "14px 16px", borderRadius: 18, background: "var(--card)", border: "1px solid var(--line)" }}>
             <button className="tap" role="switch" aria-checked={save} onClick={() => setSave(v => !v)} style={{ display: "flex", alignItems: "center", gap: 12, color: "var(--ink)", textAlign: "left" }}>
-              <span style={{ flex: 1 }}><span style={{ display: "block", font: "800 14px var(--sans)" }}>Guardar como grupo</span><span className="muted" style={{ display: "block", fontSize: 12, marginTop: 2 }}>Para la próxima, con un toque</span></span>
+              <span style={{ flex: 1 }}><span style={{ display: "block", font: "800 14px var(--sans)" }}>{tr("Guardar como grupo")}</span><span className="muted" style={{ display: "block", fontSize: 12, marginTop: 2 }}>{tr("Para la próxima, con un toque")}</span></span>
               <span style={{ width: 44, height: 26, borderRadius: 13, padding: 3, boxSizing: "border-box", background: save ? "var(--flame-deep)" : "var(--raised)", transition: "background .2s" }}><span style={{ display: "block", width: 20, height: 20, borderRadius: 10, background: "#fff", transform: `translateX(${save ? 18 : 0}px)`, transition: "transform .2s" }} /></span>
             </button>
-            {save && <input value={gname} onChange={e => setGname(e.target.value)} maxLength={30} placeholder="Ej.: Familia, Con Jon…" aria-label="Nombre del grupo" style={{ padding: "11px 13px", borderRadius: 12, background: "var(--bg)", border: "1px solid var(--line)", color: "var(--ink)", fontSize: 16, outline: "none" }} />}
+            {save && <input value={gname} onChange={e => setGname(e.target.value)} maxLength={30} placeholder={tr("Ej.: Familia, Con Jon…")} aria-label={tr("Nombre del grupo")} style={{ padding: "11px 13px", borderRadius: 12, background: "var(--bg)", border: "1px solid var(--line)", color: "var(--ink)", fontSize: 16, outline: "none" }} />}
           </div>
         )}
       </div>
@@ -196,18 +197,18 @@ export function NocheCrear() {
         {sel.length ? (
           <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px 8px 8px 14px", borderRadius: 999, background: "var(--card)", border: "1px solid var(--line)" }}>
             <span style={{ display: "flex", flexShrink: 0 }}>{sel.slice(0, 3).map((id, i) => <span key={id} style={{ marginLeft: i ? -8 : 0, borderRadius: "50%", boxShadow: "0 0 0 2px var(--card)" }}><Avatar name={P.get(id)?.name ?? "?"} hue={P.get(id)?.hue ?? 20} src={P.get(id)?.avatar} size={30} /></span>)}</span>
-            <span style={{ flex: 1, minWidth: 0, font: "800 13.5px var(--sans)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{names.length > 2 ? `${names[0]} y ${names.length - 1} más` : names.join(" y ")}</span>
-            <button className="tap btn primary" onClick={start} disabled={busy} style={{ width: "auto", minHeight: 46, padding: "0 22px", borderRadius: 999, flexShrink: 0 }}>{busy ? "Preparando…" : "Empezar"}</button>
+            <span style={{ flex: 1, minWidth: 0, font: "800 13.5px var(--sans)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{names.length > 2 ? tr("{0} y {1} más", names[0], names.length - 1) : names.join(tr(" y "))}</span>
+            <button className="tap btn primary" onClick={start} disabled={busy} style={{ width: "auto", minHeight: 46, padding: "0 22px", borderRadius: 999, flexShrink: 0 }}>{busy ? tr("Preparando…") : tr("Empezar")}</button>
           </div>
         ) : (
-          <button className="tap btn primary" disabled style={{ minHeight: 56, opacity: 0.5 }}>Elige con quién</button>
+          <button className="tap btn primary" disabled style={{ minHeight: 56, opacity: 0.5 }}>{tr("Elige con quién")}</button>
         )}
       </div>
       {showF && (
-        <Sheet title="Filtros" onClose={() => setShowF(false)} footer={
+        <Sheet title={tr("Filtros")} onClose={() => setShowF(false)} footer={
           <div style={{ display: "flex", gap: 10 }}>
-            <button className="tap btn ghost" onClick={() => { setF(NO_FILTERS); setAnywhere(false); }} style={{ flex: 1 }}>Borrar todo</button>
-            <button className="tap btn primary" onClick={() => setShowF(false)} style={{ flex: 1.4 }}>Listo</button>
+            <button className="tap btn ghost" onClick={() => { setF(NO_FILTERS); setAnywhere(false); }} style={{ flex: 1 }}>{tr("Borrar todo")}</button>
+            <button className="tap btn primary" onClick={() => setShowF(false)} style={{ flex: 1.4 }}>{tr("Listo")}</button>
           </div>}>
           <FilterList sections={allSecs} />
         </Sheet>
@@ -262,10 +263,10 @@ export function Noche() {
 
   const myVotes = useMemo(() => new Set(votes.filter(v => v.user_id === user?.id).map(v => v.item)), [votes, user]);
   if (!cloud || !user) return null;
-  if (failed) return <div className="screen"><Header back title="Esta noche" /><div className="pad muted" style={{ padding: 30, textAlign: "center" }}>No hemos encontrado esta sala. {MISSING}</div></div>;
-  if (!night) return <div className="screen"><Header back title="Esta noche" /><div className="pad"><div className="skel" style={{ height: 300 }} /></div></div>;
+  if (failed) return <div className="screen"><Header back title={tr("Esta noche")} /><div className="pad muted" style={{ padding: 30, textAlign: "center" }}>{tr("No hemos encontrado esta sala.")} {MISSING}</div></div>;
+  if (!night) return <div className="screen"><Header back title={tr("Esta noche")} /><div className="pad"><div className="skel" style={{ height: 300 }} /></div></div>;
 
-  const person = (id: string) => (id === user.id ? { id, name: "Tú", hue: P.get(id)?.hue ?? 20, avatar: P.get(id)?.avatar } : P.get(id) ?? { id, name: "…", hue: 20 });
+  const person = (id: string) => (id === user.id ? { id, name: tr("Tú"), hue: P.get(id)?.hue ?? 20, avatar: P.get(id)?.avatar } : P.get(id) ?? { id, name: "…", hue: 20 });
   const total = night.items.length;
   const countOf = (id: string) => votes.filter(v => v.user_id === id).length;
   const pending = night.items.filter(i => !myVotes.has(kOf(i)));
@@ -280,7 +281,7 @@ export function Noche() {
     setFly(yes ? 1 : -1);
     setVotes(v => [...v, { user_id: user.id, item: k, yes }]);
     cloud.rpc("night_vote", { n: night.id, k, yes }).then(({ data, error }) => {
-      if (error) { notify({ title: "No se ha podido votar", text: "Revisa la conexión." }); return; }
+      if (error) { notify({ title: tr("No se ha podido votar"), text: tr("Revisa la conexión.") }); return; }
       if (data) { setNight(n => (n ? { ...n, status: "elegida", chosen: data as Item } : n)); pushMatch(); }
     });
     setTimeout(() => { setFly(0); setDrag(0); }, 320);
@@ -309,21 +310,21 @@ export function Noche() {
     return (
       <div className="screen" style={{ background: "radial-gradient(120% 70% at 50% 25%, rgba(255,90,31,.45), var(--bg) 70%)" }}>
         <div className="scroll pad" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, paddingTop: 40, paddingBottom: 20, textAlign: "center" }}>
-          <div className="wr-in" style={{ font: "800 13px var(--sans)", letterSpacing: ".16em", textTransform: "uppercase", color: "var(--flash)" }}>{allYes ? `A ${night.members.length === 2 ? "los dos" : `los ${night.members.length}`} os apetece` : "Habéis elegido"}</div>
-          <div className="wr-pop" style={{ font: "900 40px var(--display)", letterSpacing: "-.06em" }}>{allYes ? "¡Coincidencia!" : "¡Esta noche toca!"}</div>
+          <div className="wr-in" style={{ font: "800 13px var(--sans)", letterSpacing: ".16em", textTransform: "uppercase", color: "var(--flash)" }}>{allYes ? (night.members.length === 2 ? tr("A los dos os apetece") : tr("A los {0} os apetece", night.members.length)) : tr("Habéis elegido")}</div>
+          <div className="wr-pop" style={{ font: "900 40px var(--display)", letterSpacing: "-.06em" }}>{allYes ? tr("¡Coincidencia!") : tr("¡Esta noche toca!")}</div>
           <div className="wr-pop" style={{ width: 190, borderRadius: 18, boxShadow: "0 30px 60px rgba(255,90,31,.35)", animationDelay: ".15s" }}><Poster m={c} width={190} /></div>
           <div style={{ font: "900 22px var(--display)", letterSpacing: "-.04em" }}>{c.title}</div>
           {faces(night.members, 44, true)}
           {href ? (
             <a href={href} target="_blank" rel="noopener noreferrer" className="tap" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, width: "100%", minHeight: 56, borderRadius: 18, background: "var(--ink)", color: "var(--bg)", textDecoration: "none", font: "800 16px var(--sans)" }}>
-              {where && <ProviderBadge p={where} size={28} />}Ver en {where?.name} ↗
+              {where && <ProviderBadge p={where} size={28} />}{tr("Ver en")} {where?.name} ↗
             </a>
-          ) : <button className="tap btn primary" onClick={() => open(c)}>Ver la ficha</button>}
+          ) : <button className="tap btn primary" onClick={() => open(c)}>{tr("Ver la ficha")}</button>}
           <div style={{ display: "flex", gap: 10, alignItems: "center", padding: "12px 14px", borderRadius: 16, background: "var(--card)", border: "1px solid var(--line)", textAlign: "left", fontSize: 13, lineHeight: 1.4 }}>
             <span style={{ width: 26, height: 26, borderRadius: "50%", background: "var(--flash)", color: "var(--on-flash)", display: "grid", placeItems: "center", flexShrink: 0, font: "900 13px var(--sans)" }}>✓</span>
-            <span>La hemos apuntado en <b>«Lo que has visto»</b> de todos. Mañana os preguntamos qué os pareció.</span>
+            <span>{tr("La hemos apuntado en")} <b>{tr("«Lo que has visto»")}</b> {tr("de todos. Mañana os preguntamos qué os pareció.")}</span>
           </div>
-          <button className="tap btn ghost" onClick={() => { setNightId(null); tab("quevemos"); }}>Cerrar</button>
+          <button className="tap btn ghost" onClick={() => { setNightId(null); tab("quevemos"); }}>{tr("Cerrar")}</button>
         </div>
       </div>
     );
@@ -334,12 +335,12 @@ export function Noche() {
     const waiting = night.members.filter(m => !joined.includes(m));
     return (
       <div className="screen">
-        <Header back title="Esta noche" />
+        <Header back title={tr("Esta noche")} />
         <div className="scroll pad" style={{ paddingBottom: 14 }}>
           <div style={{ display: "grid", justifyItems: "center", textAlign: "center", padding: "10px 0 16px" }}>
             {faces(night.members, 64)}
-            <div style={{ font: "800 20px var(--display)", letterSpacing: "-.03em", marginTop: 14 }}>{waiting.length ? `Esperando a ${waiting.map(w => person(w).name).join(" y ")}…` : "¡Estáis todos!"}</div>
-            <div className="muted" style={{ fontSize: 13, marginTop: 6, lineHeight: 1.45 }}>{waiting.length ? "Les hemos mandado un aviso al móvil. Podéis empezar ya: se unen cuando entren." : "Cada uno desliza en su móvil. Cuando a todos os guste la misma, ¡coincidencia!"}</div>
+            <div style={{ font: "800 20px var(--display)", letterSpacing: "-.03em", marginTop: 14 }}>{waiting.length ? tr("Esperando a {0}…", waiting.map(w => person(w).name).join(tr(" y "))) : tr("¡Estáis todos!")}</div>
+            <div className="muted" style={{ fontSize: 13, marginTop: 6, lineHeight: 1.45 }}>{waiting.length ? tr("Les hemos mandado un aviso al móvil. Podéis empezar ya: se unen cuando entren.") : tr("Cada uno desliza en su móvil. Cuando a todos os guste la misma, ¡coincidencia!")}</div>
           </div>
           {night.members.map(m => {
             const p = person(m), ok = joined.includes(m);
@@ -347,7 +348,7 @@ export function Noche() {
               <div key={m} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 58, borderBottom: "1px solid var(--line)" }}>
                 <Avatar name={P.get(p.id)?.name ?? p.name} hue={p.hue} src={p.avatar} size={40} />
                 <span style={{ flex: 1, font: "800 14.5px var(--sans)" }}>{p.name}</span>
-                <span style={{ padding: "5px 10px", borderRadius: 999, font: "800 11.5px var(--sans)", background: ok ? "var(--flash)" : "var(--raised)", color: ok ? "var(--on-flash)" : "var(--mid)" }}>{ok ? (countOf(m) ? `${countOf(m)}/${total}` : "Lista") : "Sin abrir"}</span>
+                <span style={{ padding: "5px 10px", borderRadius: 999, font: "800 11.5px var(--sans)", background: ok ? "var(--flash)" : "var(--raised)", color: ok ? "var(--on-flash)" : "var(--mid)" }}>{ok ? (countOf(m) ? `${countOf(m)}/${total}` : tr("Lista")) : tr("Sin abrir")}</span>
               </div>
             );
           })}
@@ -355,18 +356,18 @@ export function Noche() {
             <button className="tap btn ghost" style={{ marginTop: 16 }} onClick={async () => {
               const token = (await cloud.auth.getSession()).data.session?.access_token;
               fetch("/api/night-push", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ night: night.id, event: "invite" }) }).catch(() => {});
-              notify({ title: "Aviso reenviado" });
-            }}>Reenviar el aviso</button>
+              notify({ title: tr("Aviso reenviado") });
+            }}>{tr("Reenviar el aviso")}</button>
           )}
         </div>
-        <div style={{ padding: "10px 20px 14px", flexShrink: 0 }}><button className="tap btn primary" onClick={() => setStarted(true)} style={{ minHeight: 56 }}>Empezar a deslizar</button></div>
+        <div style={{ padding: "10px 20px 14px", flexShrink: 0 }}><button className="tap btn primary" onClick={() => setStarted(true)} style={{ minHeight: 56 }}>{tr("Empezar a deslizar")}</button></div>
       </div>
     );
   }
 
   const top = (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 20px 12px", flexShrink: 0 }}>
-      <button className="tap icon-btn" onClick={back} aria-label="Salir" style={{ border: 0, background: "var(--card)" }}>{I.back}</button>
+      <button className="tap icon-btn" onClick={back} aria-label={tr("Salir")} style={{ border: 0, background: "var(--card)" }}>{I.back}</button>
       <div style={{ display: "flex", gap: 14 }}>
         {night.members.map(m => { const p = person(m); return (
           <div key={m} style={{ display: "grid", justifyItems: "center", gap: 4 }}>
@@ -388,11 +389,11 @@ export function Noche() {
       <div className="screen">
         {top}
         <div className="scroll pad" style={{ paddingBottom: 14 }}>
-          <div style={{ font: "800 22px/1.15 var(--display)", letterSpacing: "-.04em" }}>{still.length ? "Has terminado" : "No habéis coincidido en ninguna"}</div>
+          <div style={{ font: "800 22px/1.15 var(--display)", letterSpacing: "-.04em" }}>{still.length ? tr("Has terminado") : tr("No habéis coincidido en ninguna")}</div>
           <p className="muted" style={{ fontSize: 13.5, margin: "8px 0 12px", lineHeight: 1.45 }}>
-            {still.length ? `Faltan ${still.map(s => person(s).name).join(" y ")}. Si coincidís, os avisamos. Mientras, estas son las que más gustan:` : "Estas son las que más gustaron. Tocad una y a por ella."}
+            {still.length ? tr("Faltan {0}. Si coincidís, os avisamos. Mientras, estas son las que más gustan:", still.map(s => person(s).name).join(tr(" y "))) : tr("Estas son las que más gustaron. Tocad una y a por ella.")}
           </p>
-          {!rank.length ? <div className="muted" style={{ fontSize: 14, padding: "10px 0" }}>Todavía nadie ha dicho que sí a ninguna.</div> : rank.map((x, n) => (
+          {!rank.length ? <div className="muted" style={{ fontSize: 14, padding: "10px 0" }}>{tr("Todavía nadie ha dicho que sí a ninguna.")}</div> : rank.map((x, n) => (
             <div key={kOf(x.i)} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderBottom: "1px solid var(--line)" }}>
               <span style={{ width: 20, font: "900 18px var(--display)", color: "var(--flash)" }}>{n + 1}</span>
               <span style={{ width: 44, flexShrink: 0 }}><Poster m={x.i} width={44} onClick={() => open(x.i)} /></span>
@@ -400,10 +401,10 @@ export function Noche() {
                 <span style={{ display: "block", font: "800 14.5px var(--sans)" }}>{x.i.title}</span>
                 <span style={{ display: "flex", gap: 4, marginTop: 6 }}>{faces(x.yes, 20)}</span>
               </span>
-              <button className="tap" disabled={busy} onClick={() => pick(kOf(x.i))} style={{ minHeight: 36, padding: "0 12px", borderRadius: 999, background: n === 0 ? "var(--flame-deep)" : "var(--raised)", color: "#fff", font: "800 12px var(--sans)" }}>Vemos esta</button>
+              <button className="tap" disabled={busy} onClick={() => pick(kOf(x.i))} style={{ minHeight: 36, padding: "0 12px", borderRadius: 999, background: n === 0 ? "var(--flame-deep)" : "var(--raised)", color: "#fff", font: "800 12px var(--sans)" }}>{tr("Vemos esta")}</button>
             </div>
           ))}
-          <button className="tap btn ghost" style={{ marginTop: 16 }} onClick={again} disabled={busy}>{busy ? "Preparando…" : "Otra ronda con más ideas"}</button>
+          <button className="tap btn ghost" style={{ marginTop: 16 }} onClick={again} disabled={busy}>{busy ? tr("Preparando…") : tr("Otra ronda con más ideas")}</button>
         </div>
       </div>
     );
@@ -430,18 +431,18 @@ export function Noche() {
             transition: fly ? "transform .32s cubic-bezier(.4,0,1,1), opacity .32s" : startX.current === null ? "transform .25s" : "none" }}>
           {(card.poster || card.backdrop) && <img src={IMG(card.poster ?? card.backdrop, "w780") ?? undefined} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
           <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(18,12,10,.1) 30%, rgba(18,12,10,.92) 78%)" }} />
-          {(drag > 30 || fly === 1) && <span style={{ position: "absolute", top: 24, left: 20, padding: "6px 12px", borderRadius: 10, border: "3px solid var(--fire)", color: "var(--fire)", font: "900 18px var(--display)", transform: "rotate(-12deg)" }}>SÍ</span>}
-          {(drag < -30 || fly === -1) && <span style={{ position: "absolute", top: 24, right: 20, padding: "6px 12px", borderRadius: 10, border: "3px solid #fff3ec", color: "#fff3ec", font: "900 18px var(--display)", transform: "rotate(12deg)" }}>NO</span>}
+          {(drag > 30 || fly === 1) && <span style={{ position: "absolute", top: 24, left: 20, padding: "6px 12px", borderRadius: 10, border: "3px solid var(--fire)", color: "var(--fire)", font: "900 18px var(--display)", transform: "rotate(-12deg)" }}>{tr("SÍ")}</span>}
+          {(drag < -30 || fly === -1) && <span style={{ position: "absolute", top: 24, right: 20, padding: "6px 12px", borderRadius: 10, border: "3px solid #fff3ec", color: "#fff3ec", font: "900 18px var(--display)", transform: "rotate(12deg)" }}>{tr("NO")}</span>}
           <div style={{ position: "absolute", left: 20, right: 20, bottom: 20 }}>
             <div style={{ font: "900 28px/1.05 var(--display)", letterSpacing: "-.05em" }}>{card.title}</div>
-            <div style={{ fontSize: 13, color: "rgba(255,243,236,.8)", marginTop: 6 }}>{card.type === "movie" ? "Peli" : "Serie"}{card.year ? ` · ${card.year}` : ""}{card.rating ? ` · ★ ${card.rating.toFixed(1)}` : ""}</div>
+            <div style={{ fontSize: 13, color: "rgba(255,243,236,.8)", marginTop: 6 }}>{card.type === "movie" ? tr("Peli") : tr("Serie")}{card.year ? ` · ${card.year}` : ""}{card.rating ? ` · ★ ${card.rating.toFixed(1)}` : ""}</div>
             {card.overview && <p style={{ margin: "10px 0 0", fontSize: 13.5, lineHeight: 1.45, color: "rgba(255,243,236,.85)", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{card.overview}</p>}
           </div>
         </div>
       </div>
       <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 22, padding: "12px 0 16px", flexShrink: 0 }}>
-        <button className="tap" onClick={() => vote(false)} aria-label="No" style={{ width: 62, height: 62, borderRadius: "50%", border: "1px solid var(--line)", background: "var(--card)", display: "grid", placeItems: "center" }}><span style={{ width: 22, height: 22, display: "grid" }}>{I.close}</span></button>
-        <button className="tap" onClick={() => vote(true)} aria-label="Sí" style={{ width: 70, height: 70, borderRadius: "50%", background: "var(--flame)", display: "grid", placeItems: "center", color: "#fff", boxShadow: "0 10px 26px rgba(255,90,31,.4)" }}><span style={{ width: 28, height: 28, display: "grid" }}>{I.flame}</span></button>
+        <button className="tap" onClick={() => vote(false)} aria-label={tr("No")} style={{ width: 62, height: 62, borderRadius: "50%", border: "1px solid var(--line)", background: "var(--card)", display: "grid", placeItems: "center" }}><span style={{ width: 22, height: 22, display: "grid" }}>{I.close}</span></button>
+        <button className="tap" onClick={() => vote(true)} aria-label={tr("Sí")} style={{ width: 70, height: 70, borderRadius: "50%", background: "var(--flame)", display: "grid", placeItems: "center", color: "#fff", boxShadow: "0 10px 26px rgba(255,90,31,.4)" }}><span style={{ width: 28, height: 28, display: "grid" }}>{I.flame}</span></button>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { tr, fmtDate } from "../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IMG, providerLink, upcomingMonth } from "../api";
 import { useHype } from "../store";
@@ -6,28 +7,28 @@ import { Header, I, Poster, ProviderBadge } from "../components/ui";
 import { Avatar, GENRE_NAME } from "./Social";
 import { addDays, dayLabel, myAgenda, today, type AgendaItem } from "../lib/agenda";
 
-const TAGS: Record<AgendaItem["kind"], string> = { capitulo: "Nuevo capítulo", temporada: "Nueva temporada", serie: "Serie nueva", peli: "Peli" };
+const TAGS: Record<AgendaItem["kind"], string> = { capitulo: tr("Nuevo capítulo"), temporada: tr("Nueva temporada"), serie: tr("Serie nueva"), peli: tr("Peli") };
 
 // ─── Calendario de estrenos ─────────────────────────────────────────────────
 
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 export const monthKey = (iso: string) => iso.slice(0, 7);
 export const nextMonth = (mk: string, n = 1) => { const [y, m] = mk.split("-").map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
-export const monthName = (mk: string, withYear = true) => { const d = new Date(mk + "-15T12:00:00"); return cap(d.toLocaleDateString("es-ES", withYear ? { month: "long", year: "numeric" } : { month: "long" })).replace(" de ", " "); };
+export const monthName = (mk: string, withYear = true) => { const d = new Date(mk + "-15T12:00:00"); return cap(fmtDate(d, withYear ? { month: "long", year: "numeric" } : { month: "long" })).replace(" de ", " "); };
 /** «Hoy · jueves 11», «Viernes 12», «Martes 6 de enero · 2027» */
 export const fullDay = (iso: string) => {
   const t = today(), d = new Date(iso + "T12:00:00");
-  const wd = d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric" });
-  if (iso === t) return `Hoy · ${wd}`;
-  if (iso === addDays(t, 1)) return `Mañana · ${wd}`;
-  if (iso === addDays(t, -1)) return `Ayer · ${wd}`;
-  let out = cap(wd);
-  if (monthKey(iso) !== monthKey(t)) out += ` de ${d.toLocaleDateString("es-ES", { month: "long" })}`;
+  const wd = fmtDate(d, { weekday: "long", day: "numeric" });
+  if (iso === t) return tr("Hoy · {0}", wd);
+  if (iso === addDays(t, 1)) return tr("Mañana · {0}", wd);
+  if (iso === addDays(t, -1)) return tr("Ayer · {0}", wd);
+  const other = monthKey(iso) !== monthKey(t);
+  let out = cap(fmtDate(d, other ? { weekday: "long", day: "numeric", month: "long" } : { weekday: "long", day: "numeric" }));
   if (iso.slice(0, 4) !== t.slice(0, 4)) out += ` · ${iso.slice(0, 4)}`;
   return out;
 };
 const toItem = (m: { id: number; type: "movie" | "tv"; title: string; poster?: string | null; date: string; genreIds?: number[] }): AgendaItem & { genre?: string } => ({
-  date: m.date, media: { id: m.id, type: m.type, title: m.title, poster: m.poster }, kind: m.type === "movie" ? "peli" : "serie", label: m.type === "movie" ? "Peli" : "Serie nueva",
+  date: m.date, media: { id: m.id, type: m.type, title: m.title, poster: m.poster }, kind: m.type === "movie" ? "peli" : "serie", label: m.type === "movie" ? tr("Peli") : tr("Serie nueva"),
   genre: (m.genreIds ?? []).map(g => GENRE_NAME.get(g)).find(Boolean),
 });
 type AllFilter = "all" | "tv" | "movie" | "mine";
@@ -52,7 +53,7 @@ function AgendaRow({ i, dateTile }: { i: AgendaItem & { genre?: string }; dateTi
       {dateTile && (
         <span aria-hidden style={{ width: 40, flexShrink: 0, textAlign: "center" }}>
           <span style={{ display: "block", font: "900 18px var(--display)" }}>{d.getDate()}</span>
-          <span style={{ display: "block", font: "800 10px var(--sans)", letterSpacing: ".08em", color: "var(--mid)", textTransform: "uppercase" }}>{d.toLocaleDateString("es-ES", { month: "short" }).replace(".", "")}</span>
+          <span style={{ display: "block", font: "800 10px var(--sans)", letterSpacing: ".08em", color: "var(--mid)", textTransform: "uppercase" }}>{fmtDate(d, { month: "short" }).replace(".", "")}</span>
         </span>
       )}
       <button className="tap" onClick={() => open({ ...i.media })} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, padding: "8px 0", color: "var(--ink)", textAlign: "left" }}>
@@ -60,20 +61,20 @@ function AgendaRow({ i, dateTile }: { i: AgendaItem & { genre?: string }; dateTi
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: "block", font: "800 14.5px var(--sans)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.media.title}</span>
           <span className="muted" style={{ display: "block", fontSize: 12.5, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {dateTile ? `${i.media.type === "movie" ? "Peli" : "Serie"}${i.genre ? ` · ${i.genre}` : ""}` : `${i.label}${i.name && i.kind === "capitulo" ? ` · «${i.name}»` : ""}`}
+            {dateTile ? `${i.media.type === "movie" ? tr("Peli") : tr("Serie")}${i.genre ? ` · ${i.genre}` : ""}` : `${i.label}${i.name && i.kind === "capitulo" ? ` · «${i.name}»` : ""}`}
           </span>
         </span>
-        {!dateTile && <span style={{ padding: "4px 8px", borderRadius: 7, font: "800 10.5px var(--sans)", whiteSpace: "nowrap", background: i.out ? "var(--flash)" : "var(--raised)", color: i.out ? "var(--on-flash)" : "var(--mid)" }}>{i.out ? "Ya está" : TAGS[i.kind]}</span>}
+        {!dateTile && <span style={{ padding: "4px 8px", borderRadius: 7, font: "800 10.5px var(--sans)", whiteSpace: "nowrap", background: i.out ? "var(--flash)" : "var(--raised)", color: i.out ? "var(--on-flash)" : "var(--mid)" }}>{i.out ? tr("Ya está") : TAGS[i.kind]}</span>}
       </button>
       {dateTile && !inR ? (
-        <button className="tap" aria-label={`Añadir ${i.media.title} a tu radar`} title="Añadir a tu radar"
-          onClick={() => { addToRadar({ id: i.media.id, type: i.media.type, title: i.media.title, poster: i.media.poster ?? null } as any, []); notify({ title: "Añadida a tu radar", text: `Te avisamos cuando «${i.media.title}» llegue.` }); }}
+        <button className="tap" aria-label={tr("Añadir {0} a tu radar", i.media.title)} title={tr("Añadir a tu radar")}
+          onClick={() => { addToRadar({ id: i.media.id, type: i.media.type, title: i.media.title, poster: i.media.poster ?? null } as any, []); notify({ title: tr("Añadida a tu radar"), text: tr("Te avisamos cuando «{0}» llegue.", i.media.title) }); }}
           style={{ width: 36, height: 36, flexShrink: 0, borderRadius: "50%", display: "grid", placeItems: "center", border: "1px solid var(--line)", color: "var(--ink)" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
         </button>
       ) : !i.out && (
-        <button className="tap" aria-pressed={on} aria-label={on ? `Quitar el recordatorio de ${i.media.title}` : `Recuérdame ${i.media.title}`} title={on ? "Te lo recordaremos" : "Recuérdamelo"}
-          onClick={async () => { const now = await toggleReminder({ ...i.media, date: i.date, label: i.label }); notify(now ? { title: "Te lo recordamos", text: `${dayLabel(i.date)} te llega un aviso.` } : { title: "Recordatorio quitado" }); }}
+        <button className="tap" aria-pressed={on} aria-label={on ? tr("Quitar el recordatorio de {0}", i.media.title) : tr("Recuérdame {0}", i.media.title)} title={on ? tr("Te lo recordaremos") : tr("Recuérdamelo")}
+          onClick={async () => { const now = await toggleReminder({ ...i.media, date: i.date, label: i.label }); notify(now ? { title: tr("Te lo recordamos"), text: tr("{0} te llega un aviso.", dayLabel(i.date)) } : { title: tr("Recordatorio quitado") }); }}
           style={{ width: 36, height: 36, flexShrink: 0, borderRadius: "50%", display: "grid", placeItems: "center", background: on ? "var(--flash)" : "transparent", color: on ? "var(--on-flash)" : "var(--low)", border: on ? 0 : "1px solid var(--line)" }}>
           <span style={{ width: 16, height: 16, display: "grid" }}>{I.bell}</span>
         </button>
@@ -94,11 +95,11 @@ export function Calendario() {
 
   return (
     <div className="screen">
-      <Header back title={view === "mes" ? "Calendario" : "Estrenos"} right={
-        <button className="tap icon-btn" onClick={() => setView(v => (v === "mes" ? "lista" : "mes"))} aria-label={view === "mes" ? "Ver en lista" : "Abrir el calendario del mes"}>{view === "mes" ? ListIcon : CalIcon}</button>
+      <Header back title={view === "mes" ? tr("Calendario") : tr("Estrenos")} right={
+        <button className="tap icon-btn" onClick={() => setView(v => (v === "mes" ? "lista" : "mes"))} aria-label={view === "mes" ? tr("Ver en lista") : tr("Abrir el calendario del mes")}>{view === "mes" ? ListIcon : CalIcon}</button>
       } />
       <div className="pad" style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-        {([["mio", "Lo tuyo"], ["todo", view === "mes" ? "Todos los estrenos" : "Próximos estrenos"]] as const).map(([k, l]) => (
+        {([["mio", tr("Lo tuyo")], ["todo", view === "mes" ? tr("Todos los estrenos") : tr("Próximos estrenos")]] as const).map(([k, l]) => (
           <button key={k} className={`tap chip${tabSel === k ? " on" : ""}`} aria-pressed={tabSel === k} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -124,16 +125,16 @@ function LoTuyo({ mine }: { mine: AgendaItem[] | null }) {
     <>
       <div className="pad" style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", paddingTop: 16, flexShrink: 0 }}>
         <span style={{ font: "900 20px var(--display)", letterSpacing: "-.04em" }} aria-live="polite">{monthName(month, false)} <span style={{ color: "var(--mid)", fontWeight: 800 }}>{month.slice(0, 4)}</span></span>
-        {(day || month !== monthKey(today())) ? <button className="tap" onClick={() => { setDay(null); strip.current?.scrollTo({ left: 0, behavior: "smooth" }); setMonth(monthKey(today())); }} style={{ minHeight: 32, font: "800 12.5px var(--sans)", color: "var(--fire-2)" }}>Hoy</button> : null}
+        {(day || month !== monthKey(today())) ? <button className="tap" onClick={() => { setDay(null); strip.current?.scrollTo({ left: 0, behavior: "smooth" }); setMonth(monthKey(today())); }} style={{ minHeight: 32, font: "800 12.5px var(--sans)", color: "var(--fire-2)" }}>{tr("Hoy")}</button> : null}
       </div>
-      <div ref={strip} onScroll={onScroll} className="hrow" role="group" aria-label="Elegir día" style={{ gap: 6, padding: "10px 20px 10px", flexShrink: 0 }}>
+      <div ref={strip} onScroll={onScroll} className="hrow" role="group" aria-label={tr("Elegir día")} style={{ gap: 6, padding: "10px 20px 10px", flexShrink: 0 }}>
         {days.map(d => {
           const dt = new Date(d + "T12:00:00"), on = day === d, isT = d === today();
           return (
             <button key={d} className="tap" aria-pressed={on} aria-label={fullDay(d)} onClick={() => { setDay(on ? null : d); setMonth(monthKey(d)); }}
               style={{ position: "relative", width: 46, flexShrink: 0, padding: "8px 0 7px", borderRadius: 14, display: "grid", justifyItems: "center", gap: 2, background: on ? "var(--ink)" : "var(--card)", border: `${isT && !on ? 2 : 1}px solid ${isT && !on ? "var(--fire)" : on ? "transparent" : "var(--line)"}`, color: on ? "var(--bg)" : "var(--ink)" }}>
-              {dt.getDate() === 1 && <span aria-hidden style={{ position: "absolute", top: -9, left: "50%", transform: "translateX(-50%)", padding: "1px 5px", borderRadius: 5, background: "var(--fire)", color: "#fff", font: "800 8.5px var(--sans)", textTransform: "uppercase", whiteSpace: "nowrap" }}>{dt.toLocaleDateString("es-ES", { month: "short" }).replace(".", "")}</span>}
-              <span style={{ font: "700 10.5px var(--sans)", textTransform: "uppercase", opacity: 0.75 }}>{dt.toLocaleDateString("es-ES", { weekday: "short" }).replace(".", "")}</span>
+              {dt.getDate() === 1 && <span aria-hidden style={{ position: "absolute", top: -9, left: "50%", transform: "translateX(-50%)", padding: "1px 5px", borderRadius: 5, background: "var(--fire)", color: "#fff", font: "800 8.5px var(--sans)", textTransform: "uppercase", whiteSpace: "nowrap" }}>{fmtDate(dt, { month: "short" }).replace(".", "")}</span>}
+              <span style={{ font: "700 10.5px var(--sans)", textTransform: "uppercase", opacity: 0.75 }}>{fmtDate(dt, { weekday: "short" }).replace(".", "")}</span>
               <span style={{ font: "800 17px var(--display)" }}>{dt.getDate()}</span>
               <span style={{ width: 5, height: 5, borderRadius: 3, background: has.has(d) ? "var(--fire)" : "transparent" }} />
             </button>
@@ -145,7 +146,7 @@ function LoTuyo({ mine }: { mine: AgendaItem[] | null }) {
           <div style={{ display: "grid", gap: 10 }}>{[0, 1, 2, 3].map(i => <div key={i} className="skel" style={{ height: 76 }} />)}</div>
         ) : !groups.length ? (
           <div className="muted" style={{ textAlign: "center", padding: "40px 16px", fontSize: 14, lineHeight: 1.5 }}>
-            {day ? `Nada para el ${dayLabel(day).toLowerCase()}.` : "Cuando tengas series en el radar o vayas siguiendo una, aquí verás cuándo salen los capítulos y los estrenos."}
+            {day ? tr("Nada para el {0}.", dayLabel(day).toLowerCase()) : tr("Cuando tengas series en el radar o vayas siguiendo una, aquí verás cuándo salen los capítulos y los estrenos.")}
           </div>
         ) : groups.map(g => (
           <section key={g.date} style={{ marginBottom: 14 }}>
@@ -187,23 +188,23 @@ function Proximos({ myPlatforms }: { myPlatforms: number[] }) {
   return (
     <>
       <div className="hrow chips-row" style={{ gap: 6, padding: "12px 20px 4px", flexShrink: 0 }}>
-        {chip("all", "Todo")}{chip("tv", "Series")}{chip("movie", "Pelis")}{myPlatforms.length > 0 && chip("mine", "Mis plataformas")}
+        {chip("all", tr("Todo"))}{chip("tv", tr("Series"))}{chip("movie", tr("Pelis"))}{myPlatforms.length > 0 && chip("mine", tr("Mis plataformas"))}
       </div>
       <div className="scroll" style={{ padding: "0 20px 24px" }}>
         {months.map(({ mk, items }) => (
           <section key={mk}>
             <div style={{ position: "sticky", top: 0, zIndex: 2, display: "flex", alignItems: "baseline", justifyContent: "space-between", padding: "14px 0 6px", background: "var(--bg)" }}>
               <h2 style={{ margin: 0, font: "900 19px var(--display)", letterSpacing: "-.04em" }}>{monthName(mk)}</h2>
-              <span className="muted" style={{ font: "700 12px var(--sans)" }}>{items.length ? `${items.length} estreno${items.length === 1 ? "" : "s"}` : ""}</span>
+              <span className="muted" style={{ font: "700 12px var(--sans)" }}>{items.length ? (items.length === 1 ? tr("1 estreno") : tr("{0} estrenos", items.length)) : ""}</span>
             </div>
             {items.length ? items.map(i => <AgendaRow key={`${i.media.type}-${i.media.id}`} i={i} dateTile />)
-              : <p className="muted" style={{ fontSize: 13.5, margin: "6px 0 10px" }}>No hemos encontrado estrenos este mes{f === "mine" ? " en tus plataformas" : ""}.</p>}
+              : <p className="muted" style={{ fontSize: 13.5, margin: "6px 0 10px" }}>{tr("No hemos encontrado estrenos este mes")}{f === "mine" ? tr(" en tus plataformas") : ""}.</p>}
           </section>
         ))}
-        {err && <p className="muted" style={{ fontSize: 13.5, textAlign: "center", margin: "18px 0" }}>No se han podido cargar. <button className="tap" onClick={() => loadNext()} style={{ color: "var(--fire-2)", font: "800 13.5px var(--sans)" }}>Reintentar</button></p>}
+        {err && <p className="muted" style={{ fontSize: 13.5, textAlign: "center", margin: "18px 0" }}>{tr("No se han podido cargar.")} <button className="tap" onClick={() => loadNext()} style={{ color: "var(--fire-2)", font: "800 13.5px var(--sans)" }}>{tr("Reintentar")}</button></p>}
         <div ref={end} />
         {busy ? <div style={{ display: "grid", gap: 10, marginTop: 10 }}>{[0, 1, 2].map(i => <div key={i} className="skel" style={{ height: 70 }} />)}</div>
-          : months.length > 0 && months.length < 12 && <button className="tap btn ghost" onClick={() => loadNext()} style={{ marginTop: 16 }}>Ver {monthName(nextMonth(months[months.length - 1].mk), false).toLowerCase()}</button>}
+          : months.length > 0 && months.length < 12 && <button className="tap btn ghost" onClick={() => loadNext()} style={{ marginTop: 16 }}>{tr("Ver")} {monthName(nextMonth(months[months.length - 1].mk), false).toLowerCase()}</button>}
       </div>
     </>
   );
@@ -232,7 +233,7 @@ function MesView({ tab, mine }: { tab: "mio" | "todo"; mine: AgendaItem[] | null
   const sel = day && monthKey(day) === mk ? day : null;
   const nav = (n: number) => { const nm = nextMonth(mk, n); setMk(nm); setDay(nm === monthKey(t) ? t : null); };
   const arrow = (n: number) => (
-    <button className="tap" onClick={() => nav(n)} aria-label={n < 0 ? "Mes anterior" : "Mes siguiente"} style={{ width: 38, height: 38, borderRadius: "50%", border: "1px solid var(--line)", display: "grid", placeItems: "center", color: "var(--ink)" }}>
+    <button className="tap" onClick={() => nav(n)} aria-label={n < 0 ? tr("Mes anterior") : tr("Mes siguiente")} style={{ width: 38, height: 38, borderRadius: "50%", border: "1px solid var(--line)", display: "grid", placeItems: "center", color: "var(--ink)" }}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={n < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} /></svg>
     </button>
   );
@@ -241,13 +242,13 @@ function MesView({ tab, mine }: { tab: "mio" | "todo"; mine: AgendaItem[] | null
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
         {arrow(-1)}<h2 aria-live="polite" style={{ margin: 0, font: "900 20px var(--display)", letterSpacing: "-.04em" }}>{monthName(mk)}</h2>{arrow(1)}
       </div>
-      <div role="grid" aria-label={`Estrenos de ${monthName(mk)}`} style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4 }}>
-        {["L", "M", "X", "J", "V", "S", "D"].map(w => <div key={w} aria-hidden style={{ textAlign: "center", font: "800 10.5px var(--sans)", color: "var(--mid)", paddingBottom: 4 }}>{w}</div>)}
+      <div role="grid" aria-label={tr("Estrenos de {0}", monthName(mk))} style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4 }}>
+        {Array.from({ length: 7 }, (_, i) => fmtDate(new Date(2026, 10, 2 + i), { weekday: "narrow" })).map((w, i) => <div key={i} aria-hidden style={{ textAlign: "center", font: "800 10.5px var(--sans)", color: "var(--mid)", paddingBottom: 4 }}>{w}</div>)}
         {cells.map((d, k) => {
           if (!d) return <div key={`e${k}`} />;
           const list = byDay.get(d) ?? [], first = list.find(i => i.media.poster) ?? list[0], on = sel === d, isT = d === t;
           return (
-            <button key={d} className="tap" role="gridcell" aria-selected={on} aria-label={`${fullDay(d)}${list.length ? `, ${list.length} estreno${list.length === 1 ? "" : "s"}` : ""}`} onClick={() => setDay(on ? null : d)}
+            <button key={d} className="tap" role="gridcell" aria-selected={on} aria-label={`${fullDay(d)}${list.length ? tr(", {0} estreno{1}", list.length, list.length === 1 ? "" : "s") : ""}`} onClick={() => setDay(on ? null : d)}
               style={{ position: "relative", height: 62, borderRadius: 10, overflow: "hidden", background: list.length ? "var(--raised)" : "transparent", boxShadow: on ? "inset 0 0 0 2px var(--ink)" : "none", color: "var(--ink)" }}>
               {first?.media.poster && <img src={IMG(first.media.poster, "w92") ?? undefined} alt="" style={{ position: "absolute", inset: "20px 5px 5px", width: "calc(100% - 10px)", height: "calc(100% - 25px)", objectFit: "cover", borderRadius: 6 }} />}
               {list.length > 1 && <span style={{ position: "absolute", right: 3, bottom: 3, padding: "0 4px", borderRadius: 5, background: "var(--fire)", color: "#fff", font: "800 9px/14px var(--sans)" }}>+{list.length - 1}</span>}
@@ -260,10 +261,10 @@ function MesView({ tab, mine }: { tab: "mio" | "todo"; mine: AgendaItem[] | null
         <section style={{ marginTop: 16, padding: "4px 14px", borderRadius: 18, background: "var(--card)", border: "1px solid var(--line)" }}>
           <h3 style={{ margin: "10px 0 6px", font: "800 12.5px var(--sans)", color: "var(--mid)" }}>{fullDay(sel)}</h3>
           {(byDay.get(sel) ?? []).length ? (byDay.get(sel) ?? []).map(i => <AgendaRow key={`${i.media.type}-${i.media.id}-${i.label}`} i={i} />)
-            : <p className="muted" style={{ fontSize: 13.5, margin: "0 0 12px" }}>{tab === "mio" ? "No sale nada de lo tuyo este día." : "No hay estrenos este día."}</p>}
+            : <p className="muted" style={{ fontSize: 13.5, margin: "0 0 12px" }}>{tab === "mio" ? tr("No sale nada de lo tuyo este día.") : tr("No hay estrenos este día.")}</p>}
         </section>
-      ) : <p className="muted" style={{ fontSize: 13, textAlign: "center", margin: "16px 0 0" }}>Toca un día para ver qué sale.</p>}
-      {tab === "mio" && <p className="muted" style={{ fontSize: 12, textAlign: "center", margin: "14px 0 0" }}>En «Lo tuyo» salen los próximos capítulos de lo que sigues y lo de tu radar.</p>}
+      ) : <p className="muted" style={{ fontSize: 13, textAlign: "center", margin: "16px 0 0" }}>{tr("Toca un día para ver qué sale.")}</p>}
+      {tab === "mio" && <p className="muted" style={{ fontSize: 12, textAlign: "center", margin: "14px 0 0" }}>{tr("En «Lo tuyo» salen los próximos capítulos de lo que sigues y lo de tu radar.")}</p>}
     </div>
   );
 }
@@ -272,10 +273,10 @@ function MesView({ tab, mine }: { tab: "mio" | "todo"; mine: AgendaItem[] | null
 
 const ago = (t: number) => {
   const s = (Date.now() - t) / 1000;
-  if (s < 3600) return `Hace ${Math.max(1, Math.round(s / 60))} min`;
-  if (s < 86400) return `Hace ${Math.round(s / 3600)} h`;
+  if (s < 3600) return tr("Hace {0} min", Math.max(1, Math.round(s / 60)));
+  if (s < 86400) return tr("Hace {0} h", Math.round(s / 3600));
   const d = Math.round(s / 86400);
-  return d === 1 ? "Ayer" : `Hace ${d} días`;
+  return d === 1 ? tr("Ayer") : tr("Hace {0} días", d);
 };
 
 export function Avisos() {
@@ -290,8 +291,8 @@ export function Avisos() {
     setBusy(n.planId);
     const r = await answerPlan(n.planId, yes);
     setBusy(null);
-    if (!r) { notify({ title: "No se ha podido contestar", text: "Revisa la conexión." }); return; }
-    notify(yes ? { title: "¡Te apuntas!", text: `Le avisamos a ${n.who?.name ?? "tu amigo"}. Ya está en vuestra lista.`, onTap: () => toList(r.listId) } : { title: "Le diremos que otro día" });
+    if (!r) { notify({ title: tr("No se ha podido contestar"), text: tr("Revisa la conexión.") }); return; }
+    notify(yes ? { title: tr("¡Te apuntas!"), text: tr("Le avisamos a {0}. Ya está en vuestra lista.", n.who?.name ?? "tu amigo"), onTap: () => toList(r.listId) } : { title: tr("Le diremos que otro día") });
   };
   const unread = inbox.some(x => !x.read);
 
@@ -299,36 +300,36 @@ export function Avisos() {
     if (n.kind === "plan") {
       if (!n.answer) return (
         <span style={{ display: "flex", gap: 8, marginTop: 9 }}>
-          <button className="tap" disabled={busy === n.planId} onClick={() => reply(n, true)} style={{ ...btn(true), marginTop: 0 }}>¡Me apunto!</button>
-          <button className="tap" disabled={busy === n.planId} onClick={() => reply(n, false)} style={{ ...btn(false), marginTop: 0 }}>Otro día</button>
+          <button className="tap" disabled={busy === n.planId} onClick={() => reply(n, true)} style={{ ...btn(true), marginTop: 0 }}>{tr("¡Me apunto!")}</button>
+          <button className="tap" disabled={busy === n.planId} onClick={() => reply(n, false)} style={{ ...btn(false), marginTop: 0 }}>{tr("Otro día")}</button>
         </span>
       );
       return n.answer === "si"
-        ? <button className="tap" onClick={() => toList(n.listId)} style={btn(false)}>Te apuntaste · Ver la lista</button>
-        : <span className="muted" style={{ display: "block", marginTop: 8, font: "700 12px var(--sans)" }}>Dijiste «otro día»</span>;
+        ? <button className="tap" onClick={() => toList(n.listId)} style={btn(false)}>{tr("Te apuntaste · Ver la lista")}</button>
+        : <span className="muted" style={{ display: "block", marginTop: 8, font: "700 12px var(--sans)" }}>{tr("Dijiste «otro día»")}</span>;
     }
-    if (n.kind === "noche" && n.nightId) return <button className="tap" onClick={() => { setNightId(n.nightId!); go("noche"); }} style={btn(true)}>Entrar a votar</button>;
-    if (n.kind === "valorar" && n.media) return <button className="tap" onClick={() => open({ ...n.media! })} style={btn(true)}>Ponerle nota</button>;
-    if (n.kind === "respuesta") return n.listId ? <button className="tap" onClick={() => toList(n.listId)} style={btn(false)}>Ver la lista</button> : null;
+    if (n.kind === "noche" && n.nightId) return <button className="tap" onClick={() => { setNightId(n.nightId!); go("noche"); }} style={btn(true)}>{tr("Entrar a votar")}</button>;
+    if (n.kind === "valorar" && n.media) return <button className="tap" onClick={() => open({ ...n.media! })} style={btn(true)}>{tr("Ponerle nota")}</button>;
+    if (n.kind === "respuesta") return n.listId ? <button className="tap" onClick={() => toList(n.listId)} style={btn(false)}>{tr("Ver la lista")}</button> : null;
     if (n.kind === "llega" && n.provider && n.media) {
       const href = providerLink(n.provider, n.media.title);
-      if (href) return <a href={href} target="_blank" rel="noopener noreferrer" style={btn(true)}>Ver en {n.provider.name} ↗</a>;
+      if (href) return <a href={href} target="_blank" rel="noopener noreferrer" style={btn(true)}>{tr("Ver en")} {n.provider.name} ↗</a>;
     }
-    if (n.kind === "capitulo" && n.media) return <button className="tap" onClick={() => open({ ...n.media! })} style={btn(false)}>Seguir viéndola</button>;
-    if (n.kind === "seguidor") return <button className="tap" onClick={() => go("amigos")} style={btn(false)}>Ver amigos</button>;
-    if (n.kind === "lista") return <button className="tap" onClick={() => go("listas")} style={btn(false)}>Ver la lista</button>;
+    if (n.kind === "capitulo" && n.media) return <button className="tap" onClick={() => open({ ...n.media! })} style={btn(false)}>{tr("Seguir viéndola")}</button>;
+    if (n.kind === "seguidor") return <button className="tap" onClick={() => go("amigos")} style={btn(false)}>{tr("Ver amigos")}</button>;
+    if (n.kind === "lista") return <button className="tap" onClick={() => go("listas")} style={btn(false)}>{tr("Ver la lista")}</button>;
     return null;
   };
 
   return (
     <div className="screen">
-      <Header back title="Avisos" right={unread ? <button className="tap" onClick={markInboxRead} style={{ minHeight: 40, font: "800 12.5px var(--sans)", color: "var(--fire-2)" }}>Marcar todo leído</button> : undefined} />
+      <Header back title={tr("Avisos")} right={unread ? <button className="tap" onClick={markInboxRead} style={{ minHeight: 40, font: "800 12.5px var(--sans)", color: "var(--fire-2)" }}>{tr("Marcar todo leído")}</button> : undefined} />
       <div className="scroll" style={{ padding: "0 20px 24px" }}>
         {!inbox.length ? (
           <div style={{ display: "grid", placeItems: "center", textAlign: "center", padding: "60px 20px" }}>
             <span style={{ width: 64, height: 64, borderRadius: "50%", display: "grid", placeItems: "center", background: "rgba(255,90,31,.14)", color: "var(--fire-2)" }}><span style={{ width: 28, height: 28, display: "grid" }}>{I.bell}</span></span>
-            <div className="h2" style={{ fontSize: 18, marginTop: 16 }}>Sin avisos todavía</div>
-            <p className="muted" style={{ fontSize: 14, lineHeight: 1.5, margin: "8px 0 0" }}>Aquí verás cuando algo de tu radar llegue a tus plataformas, los capítulos nuevos de lo que sigues y los estrenos de mañana.</p>
+            <div className="h2" style={{ fontSize: 18, marginTop: 16 }}>{tr("Sin avisos todavía")}</div>
+            <p className="muted" style={{ fontSize: 14, lineHeight: 1.5, margin: "8px 0 0" }}>{tr("Aquí verás cuando algo de tu radar llegue a tus plataformas, los capítulos nuevos de lo que sigues y los estrenos de mañana.")}</p>
           </div>
         ) : inbox.map(n => {
           const fresh = !seen.has(n.id) && !n.read;
@@ -342,7 +343,7 @@ export function Avisos() {
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  {fresh && <span aria-label="Nuevo" style={{ width: 8, height: 8, borderRadius: 4, background: "var(--fire)", flexShrink: 0 }} />}
+                  {fresh && <span aria-label={tr("Nuevo")} style={{ width: 8, height: 8, borderRadius: 4, background: "var(--fire)", flexShrink: 0 }} />}
                   <b style={{ font: "800 14.5px var(--sans)" }}>{n.title}</b>
                 </div>
                 <div style={{ fontSize: 13.5, lineHeight: 1.4, color: "var(--mid)", marginTop: 3 }}>{n.text}</div>

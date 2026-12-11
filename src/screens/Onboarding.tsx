@@ -1,24 +1,27 @@
+import { tr } from "../i18n";
 import { useEffect, useState } from "react";
 import { platforms } from "../api";
 import { useHype } from "../store";
 import type { Provider } from "../types";
 import { DemoNote, I, Logo, ProviderBadge } from "../components/ui";
 import { BigH, PosterWall } from "../components/PosterWall";
+import { LangSwitch } from "../components/LangSwitch";
 
 export function Bienvenida() {
   const { go, isCloud } = useHype();
   return (
     <div className="screen" style={{ overflow: "hidden" }}>
       <PosterWall cols={3} />
+      <LangSwitch style={{ position: "absolute", top: "calc(14px + env(safe-area-inset-top))", right: 16, zIndex: 2 }} />
       <div aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(18,12,10,.35) 0%, rgba(18,12,10,.55) 40%, var(--bg) 78%)" }} />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "flex-end", position: "relative", padding: "0 26px 8px", gap: 16 }}>
         <span className="a-rise"><BigH size={92} /></span>
-        <h1 className="a-rise" style={{ animationDelay: ".15s", margin: 0, font: "900 36px/1.02 var(--display)", letterSpacing: "-.05em" }}>Lo que te da hype,<br />cuando llega.</h1>
-        <p className="a-rise" style={{ animationDelay: ".3s", margin: 0, fontSize: 15.5, lineHeight: 1.5, color: "rgba(255,243,236,.78)" }}>Guarda las series y pelis que esperas. Te avisamos el día que salen en tus plataformas.</p>
+        <h1 className="a-rise" style={{ animationDelay: ".15s", margin: 0, font: "900 36px/1.02 var(--display)", letterSpacing: "-.05em" }}>{tr("Lo que te da hype,")}<br />{tr("cuando llega.")}</h1>
+        <p className="a-rise" style={{ animationDelay: ".3s", margin: 0, fontSize: 15.5, lineHeight: 1.5, color: "rgba(255,243,236,.78)" }}>{tr("Guarda las series y pelis que esperas. Te avisamos el día que salen en tus plataformas.")}</p>
       </div>
       <div className="a-rise" style={{ animationDelay: ".45s", padding: "18px 26px calc(30px + env(safe-area-inset-bottom))", position: "relative" }}>
-        <button className="tap btn primary" onClick={() => go(isCloud ? "cuenta" : "plataformas")} style={{ padding: 19 }}>EMPEZAR</button>
-        <div className="muted" style={{ textAlign: "center", font: "500 12px var(--sans)", marginTop: 12 }}>Gratis · Sin anuncios</div>
+        <button className="tap btn primary" onClick={() => go(isCloud ? "cuenta" : "plataformas")} style={{ padding: 19 }}>{tr("EMPEZAR")}</button>
+        <div className="muted" style={{ textAlign: "center", font: "500 12px var(--sans)", marginTop: 12 }}>{tr("Gratis · Sin anuncios")}</div>
       </div>
     </div>
   );
@@ -41,7 +44,7 @@ export function Plataformas() {
       setMyPlatforms(sel);
       setPlatformNames(n => ({ ...n, ...names }));
       saveProfile(sel, { ...platformNames, ...names });
-      notify({ title: "Guardado", text: "Tus plataformas están al día." });
+      notify({ title: tr("Guardado"), text: tr("Tus plataformas están al día.") });
       back();
     } else {
       finishOnboarding(sel, names);
@@ -51,10 +54,10 @@ export function Plataformas() {
   return (
     <div className="screen">
       <div style={{ padding: "16px 20px 6px", flexShrink: 0 }}>
-        {onboarded && <button className="tap icon-btn" onClick={back} aria-label="Volver" style={{ border: 0, marginLeft: -10, marginBottom: 6 }}>{I.back}</button>}
-        {!onboarded && <div className="label" style={{ marginBottom: 10 }}>Paso 1 de 1</div>}
-        <h1 className="h1" style={{ fontSize: 28 }}>¿Qué plataformas tienes?</h1>
-        <p className="muted" style={{ margin: "10px 0 0", fontSize: 14 }}>Así te decimos qué puedes ver ya y te avisamos cuando algo de tu radar llegue a ellas.</p>
+        {onboarded && <button className="tap icon-btn" onClick={back} aria-label={tr("Volver")} style={{ border: 0, marginLeft: -10, marginBottom: 6 }}>{I.back}</button>}
+        {!onboarded && <div className="label" style={{ marginBottom: 10 }}>{tr("Paso 1 de 1")}</div>}
+        <h1 className="h1" style={{ fontSize: 28 }}>{tr("¿Qué plataformas tienes?")}</h1>
+        <p className="muted" style={{ margin: "10px 0 0", fontSize: 14 }}>{tr("Así te decimos qué puedes ver ya y te avisamos cuando algo de tu radar llegue a ellas.")}</p>
       </div>
       <DemoNote />
       <div className="scroll" style={{ padding: "12px 20px 10px" }}>
@@ -78,15 +81,15 @@ export function Plataformas() {
           </div>
         )}
         {list && list.length > 12 && !all && (
-          <button className="tap" onClick={() => setAll(true)} style={{ display: "block", margin: "14px auto 0", font: "700 13px var(--sans)", color: "var(--fire-2)" }}>Ver más plataformas</button>
+          <button className="tap" onClick={() => setAll(true)} style={{ display: "block", margin: "14px auto 0", font: "700 13px var(--sans)", color: "var(--fire-2)" }}>{tr("Ver más plataformas")}</button>
         )}
       </div>
       <div style={{ padding: "12px 20px calc(22px + env(safe-area-inset-bottom))", flexShrink: 0 }}>
         <button className="tap btn primary" onClick={save} disabled={!onboarded && sel.length === 0}>
-          {sel.length === 0 ? "Elige al menos una" : onboarded ? "GUARDAR" : `CONTINUAR · ${sel.length} plataforma${sel.length === 1 ? "" : "s"}`}
+          {sel.length === 0 ? tr("Elige al menos una") : onboarded ? tr("GUARDAR") : tr("CONTINUAR · {0} plataforma{1}", sel.length, sel.length === 1 ? "" : "s")}
         </button>
         {!onboarded && (
-          <button className="tap" onClick={() => finishOnboarding([], {})} style={{ display: "block", margin: "12px auto 0", font: "600 13px var(--sans)", color: "var(--low)" }}>No tengo ninguna, solo quiero buscar</button>
+          <button className="tap" onClick={() => finishOnboarding([], {})} style={{ display: "block", margin: "12px auto 0", font: "600 13px var(--sans)", color: "var(--low)" }}>{tr("No tengo ninguna, solo quiero buscar")}</button>
         )}
       </div>
     </div>
@@ -119,17 +122,17 @@ export function Cuenta({ desk = false }: { desk?: boolean } = {}) {
     setBusy(true);
     const r = signup ? await signUp(email.trim(), password, name) : await signIn(email.trim(), password);
     setBusy(false);
-    if (!r.ok) setError(r.message ?? "Algo ha fallado.");
-    else if (r.needsConfirm) { setInfo(`Te hemos enviado un correo a ${email.trim()}. Pulsa el enlace para confirmar tu cuenta y entrarás directamente.`); setPassword(""); }
+    if (!r.ok) setError(r.message ?? tr("Algo ha fallado."));
+    else if (r.needsConfirm) { setInfo(tr("Te hemos enviado un correo a {0}. Pulsa el enlace para confirmar tu cuenta y entrarás directamente.", email.trim())); setPassword(""); }
     // Si todo va bien, la app cambia de pantalla sola al detectar la sesión
   };
 
   const forgot = async () => {
     setError(null); setInfo(null);
-    if (!emailOk) { setTried(true); setError("Escribe tu correo y vuelve a pulsar."); return; }
+    if (!emailOk) { setTried(true); setError(tr("Escribe tu correo y vuelve a pulsar.")); return; }
     const r = await resetPassword(email.trim());
-    if (r.ok) setInfo(`Te hemos enviado un correo a ${email.trim()} para entrar y cambiar la contraseña.`);
-    else setError(r.message ?? "No se ha podido enviar el correo.");
+    if (r.ok) setInfo(tr("Te hemos enviado un correo a {0} para entrar y cambiar la contraseña.", email.trim()));
+    else setError(r.message ?? tr("No se ha podido enviar el correo."));
   };
 
   const field = (bad: boolean) => ({ display: "flex", alignItems: "center", gap: 10, padding: "14px 15px", borderRadius: 14, background: "var(--card)", border: `1px solid ${bad ? "var(--fire)" : "var(--line)"}` });
@@ -141,44 +144,44 @@ export function Cuenta({ desk = false }: { desk?: boolean } = {}) {
   return (
     <div className="screen">
       <div className="scroll" style={{ padding: "8px 22px 24px" }}>
-        {desk ? <div style={{ marginTop: 18 }}><Logo size={30} /></div> : <button className="tap icon-btn" onClick={back} aria-label="Volver" style={{ border: 0, marginLeft: -10 }}>{I.back}</button>}
-        <div role="tablist" aria-label="Entrar o crear cuenta" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", padding: 4, marginTop: desk ? 24 : 12, borderRadius: 999, background: "var(--card)", border: "1px solid var(--line)" }}>
-          {([["login", "Entrar"], ["signup", "Crear cuenta"]] as const).map(([k, l]) => (
+        {desk ? <div style={{ marginTop: 18 }}><Logo size={30} /></div> : <button className="tap icon-btn" onClick={back} aria-label={tr("Volver")} style={{ border: 0, marginLeft: -10 }}>{I.back}</button>}
+        <div role="tablist" aria-label={tr("Entrar o crear cuenta")} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", padding: 4, marginTop: desk ? 24 : 12, borderRadius: 999, background: "var(--card)", border: "1px solid var(--line)" }}>
+          {([["login", tr("Entrar")], ["signup", tr("Crear cuenta")]] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={mode === k} className="tap" onClick={() => { setMode(k); setTried(false); setError(null); setInfo(null); }}
               style={{ minHeight: 44, borderRadius: 999, display: "grid", placeItems: "center", background: mode === k ? "var(--ink)" : "transparent", color: mode === k ? "var(--bg)" : "var(--mid)", font: "800 14px var(--sans)", transition: "background .2s" }}>{l}</button>
           ))}
         </div>
-        <h1 className="h1" style={{ fontSize: 30, marginTop: 24 }}>{signup ? "Crea tu cuenta" : "Hola otra vez"}</h1>
-        <p className="muted" style={{ fontSize: 14, margin: "10px 0 0" }}>{signup ? "Así tu radar te sigue a cualquier móvil y podemos avisarte cuando llegue algo." : "Tu radar te está esperando."}</p>
+        <h1 className="h1" style={{ fontSize: 30, marginTop: 24 }}>{signup ? tr("Crea tu cuenta") : tr("Hola otra vez")}</h1>
+        <p className="muted" style={{ fontSize: 14, margin: "10px 0 0" }}>{signup ? tr("Así tu radar te sigue a cualquier móvil y podemos avisarte cuando llegue algo.") : tr("Tu radar te está esperando.")}</p>
         <form onSubmit={submit} noValidate style={{ display: "grid", gap: 14, marginTop: 26 }}>
           {signup && (
             <label>
-              <div className="label" style={{ marginBottom: 8 }}>Tu nombre</div>
+              <div className="label" style={{ marginBottom: 8 }}>{tr("Tu nombre")}</div>
               <div style={field(false)}>
-                <input autoComplete="nickname" placeholder="Así te encontrarán tus amigos" value={name} maxLength={30} onChange={e => setName(e.target.value)} style={input} />
+                <input autoComplete="nickname" placeholder={tr("Así te encontrarán tus amigos")} value={name} maxLength={30} onChange={e => setName(e.target.value)} style={input} />
               </div>
             </label>
           )}
           <label>
-            <div className="label" style={{ marginBottom: 8 }}>Correo</div>
+            <div className="label" style={{ marginBottom: 8 }}>{tr("Correo")}</div>
             <div style={field(tried && !emailOk)}>
-              <input type="email" inputMode="email" autoComplete="email" placeholder="hola@correo.com" value={email} onChange={e => setEmail(e.target.value)} style={input} />
+              <input type="email" inputMode="email" autoComplete="email" placeholder={tr("hola@correo.com")} value={email} onChange={e => setEmail(e.target.value)} style={input} />
             </div>
           </label>
           <label>
-            <div className="label" style={{ marginBottom: 8 }}>Contraseña</div>
+            <div className="label" style={{ marginBottom: 8 }}>{tr("Contraseña")}</div>
             <div style={field(tried && !passOk)}>
               <input type={show ? "text" : "password"} autoComplete={signup ? "new-password" : "current-password"} placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} style={input} />
-              <button type="button" className="tap" onClick={() => setShow(v => !v)} style={{ font: "700 12px var(--sans)", color: "var(--low)" }}>{show ? "Ocultar" : "Ver"}</button>
+              <button type="button" className="tap" onClick={() => setShow(v => !v)} style={{ font: "700 12px var(--sans)", color: "var(--low)" }}>{show ? tr("Ocultar") : tr("Ver")}</button>
             </div>
             {signup
-              ? <div style={{ fontSize: 12, marginTop: 7, color: tried && !passOk ? "var(--fire-2)" : "var(--low)" }}>{password.length >= 8 ? "✓" : "·"} 8 caracteres o más &nbsp; {/\d/.test(password) ? "✓" : "·"} un número</div>
-              : <button type="button" className="tap" onClick={forgot} style={{ marginTop: 8, fontSize: 12.5, color: "var(--low)", textDecoration: "underline" }}>¿Has olvidado la contraseña?</button>}
+              ? <div style={{ fontSize: 12, marginTop: 7, color: tried && !passOk ? "var(--fire-2)" : "var(--low)" }}>{password.length >= 8 ? "✓" : "·"} {tr("8 caracteres o más")}{"\u00a0\u00a0"} {/\d/.test(password) ? "✓" : "·"} {tr("un número")}</div>
+              : <button type="button" className="tap" onClick={forgot} style={{ marginTop: 8, fontSize: 12.5, color: "var(--low)", textDecoration: "underline" }}>{tr("¿Has olvidado la contraseña?")}</button>}
           </label>
           {error && msg(error, true)}
           {info && msg(info, false)}
           <button type="submit" className="tap btn primary" disabled={busy} style={{ marginTop: 6, opacity: emailOk && passOk && !busy ? 1 : 0.6 }}>
-            {busy ? "Un momento…" : signup ? "CREAR CUENTA" : "ENTRAR"}
+            {busy ? tr("Un momento…") : signup ? tr("CREAR CUENTA") : tr("ENTRAR")}
           </button>
         </form>
       </div>

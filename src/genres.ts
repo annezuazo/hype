@@ -1,6 +1,7 @@
 // Todas las categorías de TMDB, juntando las de pelis y las de series.
 // Algunas solo existen en pelis (Terror, Romance…) o solo en series (Reality, Infantil…).
 import type { MediaType } from "./types";
+import { LANG } from "./i18n";
 
 export type Category = {
   key: string;
@@ -38,3 +39,6 @@ export const CATEGORIES: Category[] = [
 export const catGenres = (c: Category, type: MediaType) => (type === "movie" ? c.movie : c.tv);
 export const catFor = (type: MediaType) => CATEGORIES.filter(c => catGenres(c, type));
 export const catByKey = (k: string | null | undefined) => CATEGORIES.find(c => c.key === k);
+
+/** Nombre de la categoría en el idioma de la app */
+export const catName = (c: Category | undefined | null) => (c ? (LANG === "eu" ? c.eu : LANG === "en" ? c.en : c.es) : "");

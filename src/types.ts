@@ -78,7 +78,7 @@ export interface RadarItem {
   checkedAt?: number;
 }
 
-export type Screen = "bienvenida" | "cuenta" | "plataformas" | "inicio" | "buscar" | "detalle" | "quevemos" | "radar" | "ajustes"
+export type Screen = "bienvenida" | "cuenta" | "plataformas" | "inicio" | "buscar" | "detalle" | "quevemos" | "radar" | "ajustes" | "config"
   | "opiniones" | "wrapped" | "match" | "amigos" | "vistos" | "perfil" | "calendario" | "avisos" | "listas" | "lista" | "compensa" | "noche-crear" | "noche" | "persona";
 
 /** Algo que has visto (y, si le pones nota, tu opinión pública) */

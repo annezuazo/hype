@@ -1,9 +1,10 @@
+import { LANG, LANGS, setLang, tr, fmtDate } from "../i18n";
 // Páginas de la versión de escritorio: pensadas para pantalla grande (no son las del móvil estiradas)
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { IMG, details, providerLink, upcomingMonth, whereToWatch } from "../api";
 import { keyOf, useHype } from "../store";
 import type { Detail, Media, MediaType, Provider, RadarItem } from "../types";
-import { CATEGORIES } from "../genres";
+import { CATEGORIES, catName } from "../genres";
 import { NO_FILTERS, RUNTIMES, YEARS, countFilters, runSearch, type Filters } from "../lib/filters";
 import { FiltersPanel } from "../screens/Home";
 import { HypePeopleRow, PeopleRow } from "../screens/Descubrir";
@@ -19,7 +20,7 @@ import { radarStatus } from "../screens/Home";
 const FLAME = "M12 2.5c2.2 4.3 6.5 6.4 6.5 11.6a6.5 6.5 0 0 1-13 0c0-3.2 1.8-5.3 3.2-6.4.1 2 1 3.3 2.3 3.6-.4-3.3.1-6.3 1-8.8z";
 const Flames = ({ n, s = 13 }: { n?: number; s?: number }) => n
   ? <span style={{ display: "inline-flex", gap: 1 }}>{[1, 2, 3, 4, 5].map(i => <svg key={i} width={s} height={s} viewBox="0 0 24 24" aria-hidden><path d={FLAME} fill={i <= n ? "var(--fire)" : "rgba(255,243,236,.16)"} /></svg>)}</span>
-  : <span className="muted" style={{ font: "700 11.5px var(--sans)" }}>Sin nota</span>;
+  : <span className="muted" style={{ font: "700 11.5px var(--sans)" }}>{tr("Sin nota")}</span>;
 const Switch = ({ on }: { on: boolean }) => (
   <span style={{ width: 42, height: 24, borderRadius: 12, padding: 3, boxSizing: "border-box", flexShrink: 0, background: on ? "var(--flame-deep)" : "var(--raised)", transition: "background .2s" }}>
     <span style={{ display: "block", width: 18, height: 18, borderRadius: 9, background: "#fff", transform: `translateX(${on ? 18 : 0}px)`, transition: "transform .2s" }} />
@@ -59,9 +60,9 @@ export function DeskBuscar() {
   }, [q, f, mine?.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const more = async () => { const r = await runSearch(q, f, mine, page + 1).catch(() => [] as Media[]); setRes(p => { const seen = new Set((p ?? []).map(keyOf)); return [...(p ?? []), ...r.filter(m => !seen.has(keyOf(m)))]; }); setPage(page + 1); };
   const chips: { label: string; off: () => void }[] = [
-    ...(mine ? [{ label: "Mis plataformas", off: () => {} }] : []),
-    ...(f.type !== "all" ? [{ label: f.type === "tv" ? "Series" : "Pelis", off: () => setF({ ...f, type: "all" }) }] : []),
-    ...f.cats.map(k => ({ label: CATEGORIES.find(c => c.key === k)?.es ?? k, off: () => setF({ ...f, cats: f.cats.filter(x => x !== k) }) })),
+    ...(mine ? [{ label: tr("Mis plataformas"), off: () => {} }] : []),
+    ...(f.type !== "all" ? [{ label: f.type === "tv" ? tr("Series") : tr("Pelis"), off: () => setF({ ...f, type: "all" }) }] : []),
+    ...f.cats.map(k => ({ label: catName(CATEGORIES.find(c => c.key === k)) || k, off: () => setF({ ...f, cats: f.cats.filter(x => x !== k) }) })),
     ...(f.years ? [{ label: YEARS.find(y => y.key === f.years)?.label ?? "", off: () => setF({ ...f, years: null }) }] : []),
     ...(f.minRating ? [{ label: `★ +${f.minRating}`, off: () => setF({ ...f, minRating: 0 }) }] : []),
     ...(f.maxRuntime ? [{ label: RUNTIMES.find(r => r.v === f.maxRuntime)?.label ?? "", off: () => setF({ ...f, maxRuntime: 0 }) }] : []),
@@ -71,12 +72,12 @@ export function DeskBuscar() {
       <div style={{ display: "flex", gap: 12, position: "relative" }}>
         <div className="d-bigsearch" style={{ flex: 1 }}>
           <span style={{ width: 26, height: 26, display: "grid", color: "var(--low)" }}>{I.search}</span>
-          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Busca una serie, una peli, un actor…" aria-label="Buscar series, pelis y gente" />
-          {q && <button className="tap" onClick={() => setQ("")} aria-label="Borrar" style={{ width: 22, height: 22, display: "grid", color: "var(--low)" }}>{I.close}</button>}
+          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder={tr("Busca una serie, una peli, un actor…")} aria-label={tr("Buscar series, pelis y gente")} />
+          {q && <button className="tap" onClick={() => setQ("")} aria-label={tr("Borrar")} style={{ width: 22, height: 22, display: "grid", color: "var(--low)" }}>{I.close}</button>}
         </div>
         <button className="tap d-filterbtn" onClick={() => setOpen(o => !o)} aria-expanded={open} data-on={n > 0}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
-          Filtros{n > 0 && <span className="d-badge" style={{ position: "static" }}>{n}</span>}
+          {tr("Filtros")}{n > 0 && <span className="d-badge" style={{ position: "static" }}>{n}</span>}
         </button>
         {open && (
           <>
@@ -85,17 +86,17 @@ export function DeskBuscar() {
           </>
         )}
       </div>
-      {chips.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>{chips.map(c => <span key={c.label} className="chip on" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{c.label}{c.label !== "Mis plataformas" && <button className="tap" onClick={c.off} aria-label={`Quitar ${c.label}`} style={{ width: 14, height: 14, display: "grid" }}>{I.close}</button>}</span>)}</div>}
+      {chips.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>{chips.map(c => <span key={c.label} className="chip on" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{c.label}{c.label !== "Mis plataformas" && <button className="tap" onClick={c.off} aria-label={tr("Quitar {0}", c.label)} style={{ width: 14, height: 14, display: "grid" }}>{I.close}</button>}</span>)}</div>}
       {q.trim() && <div className="d-people"><HypePeopleRow query={q} /><PeopleRow query={q} /></div>}
       <div className="d-row-head" style={{ padding: 0, marginTop: 26 }}>
-        <h2>{q.trim() ? `Resultados para «${q.trim()}»` : n ? "Con tus filtros" : "Lo que más se está viendo"}</h2>
-        {res && <span className="muted">{res.length}{mine ? " en tus plataformas" : ""}</span>}
+        <h2>{q.trim() ? tr("Resultados para «{0}»", q.trim()) : n ? tr("Con tus filtros") : tr("Lo que más se está viendo")}</h2>
+        {res && <span className="muted">{res.length}{mine ? tr(" en tus plataformas") : ""}</span>}
       </div>
       <div className="d-grid">
         {res === null ? <Skel n={14} w={0} /> : res.length ? res.map(m => <Card key={keyOf(m)} m={m} onHover={hv} width={0} />)
-          : <div className="muted" style={{ gridColumn: "1 / -1", padding: "40px 0", fontSize: 15 }}>{q.trim() ? `No encontramos «${q}»${n ? " con estos filtros" : ""}.` : "No hay nada con estos filtros."}</div>}
+          : <div className="muted" style={{ gridColumn: "1 / -1", padding: "40px 0", fontSize: 15 }}>{q.trim() ? tr("No encontramos «{0}»{1}.", q, n ? " con estos filtros" : "") : tr("No hay nada con estos filtros.")}</div>}
       </div>
-      {!q.trim() && n > 0 && (res?.length ?? 0) >= 16 && <div style={{ display: "grid", placeItems: "center", marginTop: 24 }}><button className="tap d-btn ghost" onClick={more}>Ver más</button></div>}
+      {!q.trim() && n > 0 && (res?.length ?? 0) >= 16 && <div style={{ display: "grid", placeItems: "center", marginTop: 24 }}><button className="tap d-btn ghost" onClick={more}>{tr("Ver más")}</button></div>}
       {hv.h && <Preview h={hv.h} close={() => hv.setH(null)} />}
     </div>
   );
@@ -120,15 +121,15 @@ export function DeskRadar() {
 
   return (
     <div className="d-page d-pad" style={{ paddingTop: 110 }}>
-      <PageHead title="Tu radar" sub={radar.length ? `${ready.length} de ${radar.length} ya se pueden ver en tus plataformas` : undefined} />
+      <PageHead title={tr("Tu radar")} sub={radar.length ? tr("{0} de {1} ya se pueden ver en tus plataformas", ready.length, radar.length) : undefined} />
       {!radar.length ? (
-        <div className="d-empty"><span style={{ width: 44, height: 44, display: "grid", color: "var(--fire-2)" }}>{I.flame}</span><h2>Nada en el radar todavía</h2><p>Guarda las series y pelis que te dan hype y te diremos dónde verlas y cuándo llegan.</p><button className="tap d-btn fire" onClick={() => go("buscar")}>Buscar algo</button></div>
+        <div className="d-empty"><span style={{ width: 44, height: 44, display: "grid", color: "var(--fire-2)" }}>{I.flame}</span><h2>{tr("Nada en el radar todavía")}</h2><p>{tr("Guarda las series y pelis que te dan hype y te diremos dónde verlas y cuándo llegan.")}</p><button className="tap d-btn fire" onClick={() => go("buscar")}>{tr("Buscar algo")}</button></div>
       ) : (
         <div className="d-split">
           <div style={{ display: "grid", gap: 34, minWidth: 0 }}>
             {ready.length > 0 && (
               <section>
-                <div className="d-row-head" style={{ padding: 0 }}><h2>Ya puedes verla</h2></div>
+                <div className="d-row-head" style={{ padding: 0 }}><h2>{tr("Ya puedes verla")}</h2></div>
                 <div className="d-wides">
                   {ready.map(({ r }) => {
                     const d = big[keyOf(r)], p = ownOf(r), href = p ? providerLink(p, r.title) : undefined;
@@ -138,11 +139,11 @@ export function DeskRadar() {
                           {d?.backdrop ? <img src={IMG(d.backdrop, "w780") ?? undefined} alt="" /> : r.poster ? <img src={IMG(r.poster, "w342") ?? undefined} alt="" /> : null}
                         </button>
                         <div className="d-wide2-info">
-                          {p && <span className="d-pill" style={{ display: "inline-flex", alignItems: "center", gap: 6, paddingLeft: 4 }}><ProviderBadge p={p} size={18} />Ya en {p.name}</span>}
+                          {p && <span className="d-pill" style={{ display: "inline-flex", alignItems: "center", gap: 6, paddingLeft: 4 }}><ProviderBadge p={p} size={18} />{tr("Ya en")} {p.name}</span>}
                           <b>{r.title}</b>
                           <div style={{ display: "flex", gap: 8 }}>
-                            {href && <a className="d-btn light sm" href={href} target="_blank" rel="noopener noreferrer">Ver ↗</a>}
-                            <button className="tap d-btn ghost sm" onClick={() => removeFromRadar(r)}>Quitar</button>
+                            {href && <a className="d-btn light sm" href={href} target="_blank" rel="noopener noreferrer">{tr("Ver ↗")}</a>}
+                            <button className="tap d-btn ghost sm" onClick={() => removeFromRadar(r)}>{tr("Quitar")}</button>
                           </div>
                         </div>
                       </article>
@@ -153,12 +154,12 @@ export function DeskRadar() {
             )}
             {waiting.length > 0 && (
               <section>
-                <div className="d-row-head" style={{ padding: 0 }}><h2>Esperando a que llegue</h2><span className="muted">Te avisamos al móvil en cuanto esté</span></div>
+                <div className="d-row-head" style={{ padding: 0 }}><h2>{tr("Esperando a que llegue")}</h2><span className="muted">{tr("Te avisamos al móvil en cuanto esté")}</span></div>
                 <div className="d-grid">
                   {waiting.map(({ r, st }) => (
                     <div key={keyOf(r)} className="d-hoverx">
                       <Card m={r} onHover={hv} width={0} tag={st} />
-                      <button className="tap d-x" onClick={() => removeFromRadar(r)} aria-label={`Quitar ${r.title} del radar`}><span style={{ width: 14, height: 14, display: "grid" }}>{I.close}</span></button>
+                      <button className="tap d-x" onClick={() => removeFromRadar(r)} aria-label={tr("Quitar {0} del radar", r.title)}><span style={{ width: 14, height: 14, display: "grid" }}>{I.close}</span></button>
                     </div>
                   ))}
                 </div>
@@ -167,8 +168,8 @@ export function DeskRadar() {
           </div>
           <aside className="d-side">
             <div className="d-box">
-              <div className="d-box-head"><h3>Próximos estrenos</h3><button className="tap d-link" onClick={() => go("calendario")}>Calendario</button></div>
-              {agenda === null ? <div className="skel" style={{ height: 120 }} /> : !agenda.length ? <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>Nada a la vista de lo que sigues.</p> : agenda.map(a => (
+              <div className="d-box-head"><h3>{tr("Próximos estrenos")}</h3><button className="tap d-link" onClick={() => go("calendario")}>{tr("Calendario")}</button></div>
+              {agenda === null ? <div className="skel" style={{ height: 120 }} /> : !agenda.length ? <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>{tr("Nada a la vista de lo que sigues.")}</p> : agenda.map(a => (
                 <button key={`${keyOf(a.media)}-${a.date}`} className="tap d-mini" onClick={() => open(a.media)}>
                   <span style={{ width: 38 }}><Poster m={a.media} width={38} /></span>
                   <span style={{ flex: 1, minWidth: 0 }}><b>{a.media.title}</b><small>{a.label}</small></span>
@@ -178,11 +179,11 @@ export function DeskRadar() {
             </div>
             {cloud && user && (
               <div className="d-box">
-                <div className="d-box-head"><h3>Tus listas</h3><button className="tap d-link" onClick={() => go("listas")}>Ver todas</button></div>
-                {!lists.length ? <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>Aún no tienes listas.</p> : lists.map(l => (
+                <div className="d-box-head"><h3>{tr("Tus listas")}</h3><button className="tap d-link" onClick={() => go("listas")}>{tr("Ver todas")}</button></div>
+                {!lists.length ? <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>{tr("Aún no tienes listas.")}</p> : lists.map(l => (
                   <button key={l.id} className="tap d-mini" onClick={() => { setListId(l.id); go("lista"); }}>
                     <span style={{ width: 38, height: 38, borderRadius: 10, display: "grid", placeItems: "center", background: "rgba(255,90,31,.14)", color: "var(--fire-2)" }}><span style={{ width: 18, height: 18, display: "grid" }}>{I.list}</span></span>
-                    <span style={{ flex: 1 }}><b>{l.name}</b><small>{l.n} título{l.n === 1 ? "" : "s"}</small></span>
+                    <span style={{ flex: 1 }}><b>{l.name}</b><small>{l.n} {tr("título")}{l.n === 1 ? "" : "s"}</small></span>
                   </button>
                 ))}
               </div>
@@ -211,44 +212,44 @@ export function DeskListas() {
     if (ids.length) cloud.from("public_profiles").select("*").in("id", ids).then(({ data: ps }) => setP(new Map((ps ?? []).map((p: any) => [p.id, p]))));
   }, [cloud]);
   useEffect(() => { load(); }, [load]);
-  if (!cloud || !user) return <div className="d-page d-pad" style={{ paddingTop: 110 }}><PageHead title="Tus listas" sub="Necesitas una cuenta para tener listas." /></div>;
+  if (!cloud || !user) return <div className="d-page d-pad" style={{ paddingTop: 110 }}><PageHead title={tr("Tus listas")} sub={tr("Necesitas una cuenta para tener listas.")} /></div>;
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     const { data, error } = await cloud.from("lists").insert({ name: name.trim().slice(0, 40) }).select().single();
-    if (error || !data) { notify({ title: "No se ha podido crear" }); return; }
+    if (error || !data) { notify({ title: tr("No se ha podido crear") }); return; }
     setName(""); setListId(data.id); go("lista");
   };
   return (
     <div className="d-page d-pad" style={{ paddingTop: 110 }}>
-      <PageHead title="Tus listas" sub="Para ver en pareja, con la cuadrilla o tus pendientes. Las compartidas las editáis entre todos." />
+      <PageHead title={tr("Tus listas")} sub={tr("Para ver en pareja, con la cuadrilla o tus pendientes. Las compartidas las editáis entre todos.")} />
       <div className="d-lists">
         <form className="d-listcard new" onSubmit={create}>
           <span style={{ width: 52, height: 52, borderRadius: 16, display: "grid", placeItems: "center", background: "rgba(255,90,31,.16)", color: "var(--fire-2)" }}><span style={{ width: 24, height: 24, display: "grid" }}>{I.plus}</span></span>
-          <b>Nueva lista</b>
-          <input value={name} onChange={e => setName(e.target.value)} maxLength={40} placeholder="Ej.: Para ver con Jon" aria-label="Nombre de la lista" />
-          <button type="submit" className="tap d-btn fire sm" disabled={!name.trim()} style={{ opacity: name.trim() ? 1 : 0.5 }}>Crear</button>
+          <b>{tr("Nueva lista")}</b>
+          <input value={name} onChange={e => setName(e.target.value)} maxLength={40} placeholder={tr("Ej.: Para ver con Jon")} aria-label={tr("Nombre de la lista")} />
+          <button type="submit" className="tap d-btn fire sm" disabled={!name.trim()} style={{ opacity: name.trim() ? 1 : 0.5 }}>{tr("Crear")}</button>
         </form>
         {lists === null ? [0, 1, 2].map(i => <div key={i} className="skel" style={{ height: 300, borderRadius: 22 }} />) : lists.map(l => {
           const others = l.list_members.map(m => m.user_id).filter(x => x !== user.id);
           const mine = l.owner === user.id;
           const del = async (e: React.MouseEvent) => {
             e.stopPropagation();
-            if (!window.confirm(mine ? `¿Borrar «${l.name}»? Se borrará para todos los que están en ella.` : `¿Salir de «${l.name}»?`)) return;
+            if (!window.confirm(mine ? tr("¿Borrar «{0}»? Se borrará para todos los que están en ella.", l.name) : tr("¿Salir de «{0}»?", l.name))) return;
             const { error } = mine ? await cloud.from("lists").delete().eq("id", l.id) : await cloud.from("list_members").delete().eq("list_id", l.id).eq("user_id", user.id);
-            notify(error ? { title: "No se ha podido" } : { title: mine ? "Lista borrada" : "Has salido de la lista" });
+            notify(error ? { title: tr("No se ha podido") } : { title: mine ? tr("Lista borrada") : tr("Has salido de la lista") });
             load();
           };
           return (
             <div key={l.id} className="d-hoverx" style={{ display: "grid" }}>
-            <span role="button" tabIndex={0} className="tap d-x" onClick={del} onKeyDown={e => e.key === "Enter" && del(e as unknown as React.MouseEvent)} aria-label={mine ? `Borrar ${l.name}` : `Salir de ${l.name}`} title={mine ? "Borrar la lista" : "Salir de la lista"} style={{ top: 12, right: 12, zIndex: 3 }}><span style={{ width: 14, height: 14, display: "grid" }}>{I.close}</span></span>
+            <span role="button" tabIndex={0} className="tap d-x" onClick={del} onKeyDown={e => e.key === "Enter" && del(e as unknown as React.MouseEvent)} aria-label={mine ? tr("Borrar {0}", l.name) : tr("Salir de {0}", l.name)} title={mine ? tr("Borrar la lista") : tr("Salir de la lista")} style={{ top: 12, right: 12, zIndex: 3 }}><span style={{ width: 14, height: 14, display: "grid" }}>{I.close}</span></span>
             <button className="tap d-listcard" onClick={() => { setListId(l.id); go("lista"); }}>
               <div className="d-collage">{[0, 1, 2, 3].map(k => { const it = l.list_items[k]; return it ? <Poster key={k} m={{ id: it.tmdb_id, title: "", poster: it.poster }} /> : <span key={k} style={{ background: "var(--raised)", borderRadius: 10 }} />; })}</div>
               <b>{l.name}</b>
-              <span className="muted" style={{ fontSize: 13 }}>{l.list_items.length} título{l.list_items.length === 1 ? "" : "s"} · {l.list_items.filter(i => !i.watched).length} pendientes</span>
+              <span className="muted" style={{ fontSize: 13 }}>{tr("{0} títulos · {1} pendientes", l.list_items.length, l.list_items.filter(i => !i.watched).length)}</span>
               <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ display: "flex" }}>{l.list_members.slice(0, 4).map((m, i) => { const p = P.get(m.user_id); return <span key={m.user_id} style={{ marginLeft: i ? -8 : 0, borderRadius: "50%", boxShadow: "0 0 0 2px var(--card)" }}><Avatar name={p?.name ?? "?"} hue={p?.hue ?? 20} src={p?.avatar} size={26} /></span>; })}</span>
-                <span style={{ font: "700 12.5px var(--sans)", color: others.length ? "var(--fire-2)" : "var(--low)" }}>{others.length ? `Con ${others.map(o => P.get(o)?.name ?? "alguien").slice(0, 2).join(" y ")}${others.length > 2 ? ` y ${others.length - 2} más` : ""}` : "Solo tú"}</span>
+                <span style={{ font: "700 12.5px var(--sans)", color: others.length ? "var(--fire-2)" : "var(--low)" }}>{others.length ? tr("Con {0}{1}", others.map(o => P.get(o)?.name ?? tr("Alguien")).slice(0, 2).join(tr(" y ")), others.length > 2 ? tr(" y {0} más", others.length - 2) : "") : tr("Solo tú")}</span>
               </span>
             </button>
             </div>
@@ -287,7 +288,7 @@ export function DeskLista() {
   useEffect(() => { items?.filter(i => !i.watched).slice(0, 30).forEach(it => { const k = `${it.media_type}-${it.tmdb_id}`; if (!(k in where)) whereToWatch(it.media_type, it.tmdb_id).then(w => setWhere(x => ({ ...x, [k]: w.stream.find(p => myPlatforms.includes(p.id)) ?? null }))).catch(() => {}); }); }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cloud || !user) return null;
   if (items === null) return <div className="d-page d-pad" style={{ paddingTop: 110 }}><div className="skel" style={{ height: 400 }} /></div>;
-  if (!list) return <div className="d-page d-pad" style={{ paddingTop: 110 }}><PageHead title="Lista" sub="Esta lista ya no existe o no estás en ella." /></div>;
+  if (!list) return <div className="d-page d-pad" style={{ paddingTop: 110 }}><PageHead title={tr("Lista")} sub={tr("Esta lista ya no existe o no estás en ella.")} /></div>;
   const pend = items.filter(i => !i.watched), seen = items.filter(i => i.watched);
   const shown = tab === "pend" ? pend : seen;
   const toggleSeen = async (it: Item) => {
@@ -295,54 +296,54 @@ export function DeskLista() {
     setItems(xs => xs!.map(x => (x.id === it.id ? { ...x, watched: yes } : x)));
     const { error } = await cloud.rpc("list_item_seen", { i: it.id, yes });
     if (error) await cloud.from("list_items").update({ watched: yes }).eq("id", it.id);
-    else if (yes) { seenLocal({ id: it.tmdb_id, type: it.media_type, title: it.title, poster: it.poster, minutes: it.media_type === "movie" ? 110 : 360 }); notify({ title: members.length > 1 ? "Vista por todos" : "Vista", text: "Apuntada en «Lo que has visto»." }); }
+    else if (yes) { seenLocal({ id: it.tmdb_id, type: it.media_type, title: it.title, poster: it.poster, minutes: it.media_type === "movie" ? 110 : 360 }); notify({ title: members.length > 1 ? tr("Vista por todos") : tr("Vista"), text: tr("Apuntada en «Lo que has visto».") }); }
   };
   const remove = async (it: Item) => { setItems(xs => xs!.filter(x => x.id !== it.id)); await cloud.from("list_items").delete().eq("id", it.id); };
   const share = async () => {
     const url = `${location.origin}/app?lista=${list.id}`;
-    try { await navigator.clipboard.writeText(`Únete a mi lista «${list.name}» en HYPE: ${url}`); notify({ title: "Enlace copiado", text: "Pégalo en WhatsApp o donde quieras." }); } catch { notify({ title: url }); }
+    try { await navigator.clipboard.writeText(tr("Únete a mi lista «{0}» en HYPE: {1}", list.name, url)); notify({ title: tr("Enlace copiado"), text: tr("Pégalo en WhatsApp o donde quieras.") }); } catch { notify({ title: url }); }
   };
   const asMedia = (i: Item): Media => ({ id: i.tmdb_id, type: i.media_type, title: i.title, year: i.year ?? undefined, poster: i.poster });
   return (
     <div className="d-page d-pad" style={{ paddingTop: 100 }}>
-      <button className="tap d-link" onClick={back} style={{ marginBottom: 14 }}>← Volver</button>
+      <button className="tap d-link" onClick={back} style={{ marginBottom: 14 }}>{tr("← Volver")}</button>
       <div className="d-split" style={{ gridTemplateColumns: "340px 1fr" }}>
         <aside className="d-side" style={{ position: "sticky", top: 96 }}>
           <div className="d-box">
             <h1 className="d-h1" style={{ fontSize: 30 }}>{list.name}</h1>
-            <div style={{ display: "grid", gap: 2 }}>{members.map(m => { const p = P.get(m); return <PersonRow key={m} p={{ id: m, name: m === user.id ? "Tú" : p?.name ?? "…", hue: p?.hue ?? 20, avatar: p?.avatar }} sub={m === list.owner ? "La creó" : undefined} />; })}</div>
+            <div style={{ display: "grid", gap: 2 }}>{members.map(m => { const p = P.get(m); return <PersonRow key={m} p={{ id: m, name: m === user.id ? tr("Tú") : p?.name ?? "…", hue: p?.hue ?? 20, avatar: p?.avatar }} sub={m === list.owner ? tr("La creó") : undefined} />; })}</div>
             <div style={{ display: "flex", gap: 8 }}>
-              <button className="tap d-btn ghost sm" onClick={share} style={{ flex: 1 }}><span style={{ width: 16, height: 16, display: "grid" }}>{I.share}</span>Copiar enlace</button>
-              <button className="tap d-btn ghost sm" onClick={() => setAdding(true)} style={{ flex: 1 }}><span style={{ width: 16, height: 16, display: "grid" }}>{I.search}</span>Añadir gente</button>
+              <button className="tap d-btn ghost sm" onClick={share} style={{ flex: 1 }}><span style={{ width: 16, height: 16, display: "grid" }}>{I.share}</span>{tr("Copiar enlace")}</button>
+              <button className="tap d-btn ghost sm" onClick={() => setAdding(true)} style={{ flex: 1 }}><span style={{ width: 16, height: 16, display: "grid" }}>{I.search}</span>{tr("Añadir gente")}</button>
             </div>
           </div>
           <div className="d-box" style={{ background: "linear-gradient(140deg, rgba(255,90,31,.25), rgba(255,90,31,.05))", borderColor: "rgba(255,90,31,.35)" }}>
-            <h3 style={{ margin: 0, font: "800 17px var(--display)" }}>¿No os decidís?</h3>
+            <h3 style={{ margin: 0, font: "800 17px var(--display)" }}>{tr("¿No os decidís?")}</h3>
             {pick ? (
               <button className="tap" onClick={() => open(asMedia(pick))} style={{ display: "flex", gap: 12, alignItems: "center", textAlign: "left", color: "var(--ink)" }}>
                 <span style={{ width: 60 }}><Poster m={asMedia(pick)} width={60} /></span>
-                <span><span className="label" style={{ color: "var(--flash)" }}>Hoy toca</span><b style={{ display: "block", font: "800 16px var(--sans)", marginTop: 4 }}>{pick.title}</b></span>
+                <span><span className="label" style={{ color: "var(--flash)" }}>{tr("Hoy toca")}</span><b style={{ display: "block", font: "800 16px var(--sans)", marginTop: 4 }}>{pick.title}</b></span>
               </button>
-            ) : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Te elegimos una de las pendientes al azar.</p>}
-            <button className="tap d-btn fire" disabled={!pend.length} onClick={() => setPick(pend[Math.floor(Math.random() * pend.length)])} style={{ justifyContent: "center" }}><span style={{ width: 18, height: 18, display: "grid" }}>{I.dice}</span>{pick ? "Otra al azar" : "Elegir una al azar"}</button>
+            ) : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{tr("Te elegimos una de las pendientes al azar.")}</p>}
+            <button className="tap d-btn fire" disabled={!pend.length} onClick={() => setPick(pend[Math.floor(Math.random() * pend.length)])} style={{ justifyContent: "center" }}><span style={{ width: 18, height: 18, display: "grid" }}>{I.dice}</span>{pick ? tr("Otra al azar") : tr("Elegir una al azar")}</button>
           </div>
           <button className="tap" onClick={async () => {
             const mine = list.owner === user.id;
-            if (!window.confirm(mine ? `¿Borrar «${list.name}»? Se borrará para todos los que están en ella.` : `¿Salir de «${list.name}»?`)) return;
+            if (!window.confirm(mine ? tr("¿Borrar «{0}»? Se borrará para todos los que están en ella.", list.name) : tr("¿Salir de «{0}»?", list.name))) return;
             const { error } = mine ? await cloud.from("lists").delete().eq("id", list.id) : await cloud.from("list_members").delete().eq("list_id", list.id).eq("user_id", user.id);
-            if (error) { notify({ title: "No se ha podido" }); return; }
-            notify({ title: mine ? "Lista borrada" : "Has salido de la lista" }); back();
-          }} style={{ minHeight: 40, color: "#ff8a98", font: "700 13.5px var(--sans)" }}>{list.owner === user.id ? "Borrar la lista" : "Salir de la lista"}</button>
+            if (error) { notify({ title: tr("No se ha podido") }); return; }
+            notify({ title: mine ? tr("Lista borrada") : tr("Has salido de la lista") }); back();
+          }} style={{ minHeight: 40, color: "#ff8a98", font: "700 13.5px var(--sans)" }}>{list.owner === user.id ? tr("Borrar la lista") : tr("Salir de la lista")}</button>
         </aside>
         <section>
           <div className="d-filters" style={{ marginTop: 0 }}>
             <div className="d-seg" style={{ width: 300, gridTemplateColumns: "1fr 1fr" }}>
-              <button className="tap" aria-pressed={tab === "pend"} onClick={() => setTab("pend")}>Pendientes {pend.length}</button>
-              <button className="tap" aria-pressed={tab === "vistas"} onClick={() => setTab("vistas")}>Vistas {seen.length}</button>
+              <button className="tap" aria-pressed={tab === "pend"} onClick={() => setTab("pend")}>{tr("Pendientes")} {pend.length}</button>
+              <button className="tap" aria-pressed={tab === "vistas"} onClick={() => setTab("vistas")}>{tr("Vistas")} {seen.length}</button>
             </div>
-            <span className="muted" style={{ marginLeft: "auto", fontSize: 13 }}>Para añadir, abre cualquier ficha y pulsa «+»</span>
+            <span className="muted" style={{ marginLeft: "auto", fontSize: 13 }}>{tr("Para añadir, abre cualquier ficha y pulsa «+»")}</span>
           </div>
-          {!shown.length ? <div className="d-empty" style={{ padding: 50 }}><p>{tab === "pend" ? "Nada pendiente. Busca algo y añádelo desde su ficha." : "Aún no habéis visto nada de esta lista."}</p></div> : (
+          {!shown.length ? <div className="d-empty" style={{ padding: 50 }}><p>{tab === "pend" ? tr("Nada pendiente. Busca algo y añádelo desde su ficha.") : tr("Aún no habéis visto nada de esta lista.")}</p></div> : (
             <div className="d-grid">
               {shown.map(it => {
                 const prov = where[`${it.media_type}-${it.tmdb_id}`];
@@ -350,13 +351,13 @@ export function DeskLista() {
                 return (
                   <div key={it.id} className="d-hoverx" style={pick?.id === it.id ? { outline: "3px solid var(--flash)", outlineOffset: 4, borderRadius: 14 } : undefined}>
                     <Card m={asMedia(it)} onHover={hv} width={0} />
-                    <button className="tap d-x" onClick={() => remove(it)} aria-label={`Quitar ${it.title}`}><span style={{ width: 14, height: 14, display: "grid" }}>{I.close}</span></button>
+                    <button className="tap d-x" onClick={() => remove(it)} aria-label={tr("Quitar {0}", it.title)}><span style={{ width: 14, height: 14, display: "grid" }}>{I.close}</span></button>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8 }}>
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <b style={{ display: "block", font: "800 13.5px var(--sans)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.title}</b>
-                        <span className="muted" style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11.5, marginTop: 2 }}>{prov && <ProviderBadge p={prov} size={14} />}Añadida por {by}</span>
+                        <span className="muted" style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11.5, marginTop: 2 }}>{prov && <ProviderBadge p={prov} size={14} />}{tr("Añadida por")} {by}</span>
                       </span>
-                      <button className="tap" onClick={() => toggleSeen(it)} aria-pressed={it.watched} style={{ minHeight: 30, padding: "0 10px", borderRadius: 999, font: "800 11.5px var(--sans)", background: it.watched ? "var(--flash)" : "var(--raised)", color: it.watched ? "var(--on-flash)" : "var(--ink)" }}>{it.watched ? "Vista ✓" : "Vista"}</button>
+                      <button className="tap" onClick={() => toggleSeen(it)} aria-pressed={it.watched} style={{ minHeight: 30, padding: "0 10px", borderRadius: 999, font: "800 11.5px var(--sans)", background: it.watched ? "var(--flash)" : "var(--raised)", color: it.watched ? "var(--on-flash)" : "var(--ink)" }}>{it.watched ? tr("Vista ✓") : tr("Vista")}</button>
                     </div>
                   </div>
                 );
@@ -368,10 +369,10 @@ export function DeskLista() {
       {adding && (
         <div className="d-modal d-modal-center" onClick={() => setAdding(false)}>
           <div className="d-panel app" style={{ width: 480, height: 640 }} onClick={e => e.stopPropagation()}>
-            <PeoplePicker title={`Añadir a «${list.name}»`} multi exclude={members} confirmLabel="Añadir a la lista" onClose={() => setAdding(false)}
+            <PeoplePicker title={tr("Añadir a «{0}»", list.name)} multi exclude={members} confirmLabel={tr("Añadir a la lista")} onClose={() => setAdding(false)}
               onDone={async ps => {
                 const ok = (await Promise.all(ps.map(p => cloud.rpc("add_list_member", { l: list.id, u: p.id })))).every(r => !r.error && r.data);
-                setAdding(false); notify(ok ? { title: ps.length === 1 ? `${ps[0].name} ya está en la lista` : `${ps.length} personas añadidas` } : { title: "No se ha podido añadir" }); load();
+                setAdding(false); notify(ok ? { title: ps.length === 1 ? tr("{0} ya está en la lista", ps[0].name) : tr("{0} personas añadidas", ps.length) } : { title: tr("No se ha podido añadir") }); load();
               }} />
           </div>
         </div>
@@ -395,7 +396,7 @@ export function DeskEstrenos() {
     setAll(null);
     let ok = true;
     upcomingMonth(mk, { type: f === "mine" ? "all" : f, providers: f === "mine" ? myPlatforms : undefined })
-      .then(list => ok && setAll(list.map(m => ({ date: m.date, media: { id: m.id, type: m.type, title: m.title, poster: m.poster }, kind: m.type === "movie" ? "peli" : "serie", label: m.type === "movie" ? "Peli" : "Serie nueva" } as AgendaItem))))
+      .then(list => ok && setAll(list.map(m => ({ date: m.date, media: { id: m.id, type: m.type, title: m.title, poster: m.poster }, kind: m.type === "movie" ? "peli" : "serie", label: m.type === "movie" ? tr("Peli") : tr("Serie nueva") } as AgendaItem))))
       .catch(() => ok && setAll([]));
     return () => { ok = false; };
   }, [tab, mk, f, myPlatforms]);
@@ -409,25 +410,25 @@ export function DeskEstrenos() {
   const thisMonth = mk === monthKey(T);
   return (
     <div className="d-page d-pad" style={{ paddingTop: 110 }}>
-      <PageHead title="Estrenos" sub="Cuándo sale lo que esperas" right={<>
+      <PageHead title={tr("Estrenos")} sub={tr("Cuándo sale lo que esperas")} right={<>
         <div className="d-seg" style={{ width: 320, gridTemplateColumns: "1fr 1fr" }}>
-          <button className="tap" aria-pressed={tab === "mio"} onClick={() => setTab("mio")}>Lo tuyo</button>
-          <button className="tap" aria-pressed={tab === "todo"} onClick={() => setTab("todo")}>Todos los estrenos</button>
+          <button className="tap" aria-pressed={tab === "mio"} onClick={() => setTab("mio")}>{tr("Lo tuyo")}</button>
+          <button className="tap" aria-pressed={tab === "todo"} onClick={() => setTab("todo")}>{tr("Todos los estrenos")}</button>
         </div>
       </>} />
       <div style={{ display: "flex", alignItems: "center", gap: 14, margin: "0 0 18px" }}>
-        <button className="tap d-round" onClick={() => setMk(nextMonth(mk, -1))} aria-label="Mes anterior"><span style={{ width: 18, height: 18, display: "grid" }}>{I.back}</span></button>
+        <button className="tap d-round" onClick={() => setMk(nextMonth(mk, -1))} aria-label={tr("Mes anterior")}><span style={{ width: 18, height: 18, display: "grid" }}>{I.back}</span></button>
         <h2 aria-live="polite" style={{ margin: 0, minWidth: 260, textAlign: "center", font: "900 28px var(--display)", letterSpacing: "-.05em" }}>{monthName(mk)}</h2>
-        <button className="tap d-round" onClick={() => setMk(nextMonth(mk, 1))} aria-label="Mes siguiente"><span style={{ width: 18, height: 18, display: "grid", transform: "rotate(180deg)" }}>{I.back}</span></button>
-        {!thisMonth && <button className="tap d-link" onClick={() => setMk(monthKey(T))} style={{ marginLeft: 6 }}>Hoy</button>}
+        <button className="tap d-round" onClick={() => setMk(nextMonth(mk, 1))} aria-label={tr("Mes siguiente")}><span style={{ width: 18, height: 18, display: "grid", transform: "rotate(180deg)" }}>{I.back}</span></button>
+        {!thisMonth && <button className="tap d-link" onClick={() => setMk(monthKey(T))} style={{ marginLeft: 6 }}>{tr("Hoy")}</button>}
         {tab === "todo" && (
           <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
-            {([["all", "Todo"], ["tv", "Series"], ["movie", "Pelis"], ...(myPlatforms.length ? [["mine", "Mis plataformas"]] : [])] as [typeof f, string][]).map(([k, l]) => <button key={k} className={`tap chip${f === k ? " on" : ""}`} aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>)}
+            {([["all", tr("Todo")], ["tv", tr("Series")], ["movie", tr("Pelis")], ...(myPlatforms.length ? [["mine", tr("Mis plataformas")]] : [])] as [typeof f, string][]).map(([k, l]) => <button key={k} className={`tap chip${f === k ? " on" : ""}`} aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>)}
           </div>
         )}
       </div>
       <div className="d-cal">
-        {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map(d => <div key={d} className="d-cal-wd">{d}</div>)}
+        {[tr("Lun"), tr("Mar"), tr("Mié"), tr("Jue"), tr("Vie"), tr("Sáb"), tr("Dom")].map(d => <div key={d} className="d-cal-wd">{d}</div>)}
         {cells.map((d, k) => {
           if (!d) return <div key={`e${k}`} className="d-cal-day past" style={{ opacity: 0.25 }} />;
           const its = (list ?? []).filter(i => i.date === d), dt = new Date(d + "T12:00:00");
@@ -437,10 +438,10 @@ export function DeskEstrenos() {
               {list === null ? null : its.slice(0, 3).map(i => (
                 <button key={`${keyOf(i.media)}-${i.label}`} className="tap d-cal-item" onClick={() => open(i.media)}>
                   <span style={{ width: 30, flexShrink: 0 }}><Poster m={i.media} width={30} /></span>
-                  <span style={{ minWidth: 0 }}><b>{i.media.title}</b><small>{i.out ? "Ya está" : i.label}</small></span>
+                  <span style={{ minWidth: 0 }}><b>{i.media.title}</b><small>{i.out ? tr("Ya está") : i.label}</small></span>
                 </button>
               ))}
-              {its.length > 3 && <span className="muted" style={{ fontSize: 11.5 }}>y {its.length - 3} más</span>}
+              {its.length > 3 && <span className="muted" style={{ fontSize: 11.5 }}>y {its.length - 3} {tr("más")}</span>}
             </div>
           );
         })}
@@ -448,7 +449,7 @@ export function DeskEstrenos() {
       {list === null && <div className="skel" style={{ height: 80, marginTop: 20 }} />}
       {list && list.length > 0 && (
         <section style={{ marginTop: 34 }}>
-          <div className="d-row-head" style={{ padding: 0 }}><h2>{tab === "mio" ? "Lo tuyo" : "Todos los estrenos"} de {monthName(mk, false).toLowerCase()}</h2><span className="muted" style={{ font: "700 13px var(--sans)" }}>{list.length}</span></div>
+          <div className="d-row-head" style={{ padding: 0 }}><h2>{tab === "mio" ? tr("Lo tuyo · {0}", monthName(mk, false)) : tr("Todos los estrenos · {0}", monthName(mk, false))}</h2><span className="muted" style={{ font: "700 13px var(--sans)" }}>{list.length}</span></div>
           <div className="d-grid">{list.map(i => (
             <button key={`${keyOf(i.media)}-${i.date}-${i.label}`} className="tap" onClick={() => open(i.media)} style={{ textAlign: "left", color: "var(--ink)" }}>
               <Poster m={i.media} />
@@ -458,7 +459,7 @@ export function DeskEstrenos() {
           ))}</div>
         </section>
       )}
-      {list && !list.length && <div className="d-empty" style={{ padding: 40 }}><p>{tab === "mio" ? "Este mes no sale nada de lo tuyo. Aquí verás los capítulos de lo que sigues y lo de tu radar." : "No hemos encontrado estrenos este mes."}</p></div>}
+      {list && !list.length && <div className="d-empty" style={{ padding: 40 }}><p>{tab === "mio" ? tr("Este mes no sale nada de lo tuyo. Aquí verás los capítulos de lo que sigues y lo de tu radar.") : tr("No hemos encontrado estrenos este mes.")}</p></div>}
     </div>
   );
 }
@@ -479,7 +480,7 @@ export function DeskTu() {
   const { user, publicName, avatar, watched, following, myPlatforms, platformNames, go, open, cloud, notify, resetAll, deleteAccount, resetPassword, accessToken, follow, unfollow } = h;
   const [tab, setTab] = useState<"vistos" | "gustos" | "amigos" | "ajustes">("vistos");
   const items = useMemo(() => Object.values(watched).sort((a, b) => b.at - a.at), [watched]);
-  const name = publicName ?? user?.email?.split("@")[0] ?? "Tú";
+  const name = publicName ?? user?.email?.split("@")[0] ?? tr("Tú");
   const since = user?.created_at ? new Date(user.created_at) : null;
   const december = new Date().getMonth() === 11;
   const [vt, setVt] = useState<"todo" | MediaType>("todo");
@@ -494,10 +495,10 @@ export function DeskTu() {
   const [groups, setGroups] = useState<{ id: string; name: string; members: string[] }[]>([]);
   useEffect(() => { cloud?.from("friend_groups").select("id,name,members").order("created_at").then(({ data }) => setGroups((data as any[]) ?? [])); }, [cloud]);
   const delGroup = async (g: { id: string; name: string }) => {
-    if (!cloud || !window.confirm(`¿Borrar el grupo «${g.name}»? Solo se borra el grupo, no tus amigos.`)) return;
+    if (!cloud || !window.confirm(tr("¿Borrar el grupo «{0}»? Solo se borra el grupo, no tus amigos.", g.name))) return;
     setGroups(gs => gs.filter(x => x.id !== g.id));
     const { error } = await cloud.from("friend_groups").delete().eq("id", g.id);
-    notify(error ? { title: "No se ha podido borrar" } : { title: "Grupo borrado" });
+    notify(error ? { title: tr("No se ha podido borrar") } : { title: tr("Grupo borrado") });
   };
   const [q, setQ] = useState("");
   const found = usePeopleSearch(q);
@@ -510,9 +511,9 @@ export function DeskTu() {
   const shown = items.filter(w => vt === "todo" || w.type === vt).sort((a, b) => (best ? (b.rating ?? 0) - (a.rating ?? 0) || b.at - a.at : b.at - a.at));
   const invite = async () => {
     const url = `${location.origin}/app?amigo=${user?.id}`;
-    try { await navigator.clipboard.writeText(`${publicName ?? "Te"} te invita a HYPE. Abre el enlace y nos seguimos: ${url}`); notify({ title: "Enlace copiado", text: "Pégalo en WhatsApp o donde quieras." }); } catch { notify({ title: url }); }
+    try { await navigator.clipboard.writeText(tr("{0} te invita a HYPE. Abre el enlace y nos seguimos: {1}", publicName ?? "HYPE", url)); notify({ title: tr("Enlace copiado"), text: tr("Pégalo en WhatsApp o donde quieras.") }); } catch { notify({ title: url }); }
   };
-  const tabs = [["vistos", `Lo que has visto · ${items.length}`], ["gustos", "Tus gustos"], ["amigos", `Amigos · ${following.length}`], ["ajustes", "Avisos y cuenta"]] as const;
+  const tabs = [["vistos", tr("Lo que has visto · {0}", items.length)], ["gustos", tr("Tus gustos")], ["amigos", tr("Amigos · {0}", following.length)], ["ajustes", tr("Avisos y cuenta")]] as const;
 
   return (
     <div className="d-page d-pad" style={{ paddingTop: 110 }}>
@@ -520,14 +521,14 @@ export function DeskTu() {
         <aside className="d-side" style={{ position: "sticky", top: 96 }}>
           <div className="d-box" style={{ justifyItems: "center", textAlign: "center" }}>
             <Avatar name={name} hue={hueOf(name)} src={avatar} size={110} />
-            <div><div style={{ font: "800 24px var(--display)", letterSpacing: "-.03em" }}>{publicName ?? "Sin nombre"}</div>{!publicName && <button className="tap d-link" onClick={() => go("perfil")} style={{ marginTop: 6 }}>Ponte un nombre para que te encuentren →</button>}<div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{since ? `En HYPE desde ${since.toLocaleDateString("es-ES", { month: "long", year: "numeric" })}` : ""}</div></div>
-            <button className="tap d-btn ghost sm" onClick={() => go("perfil")}>Editar perfil</button>
+            <div><div style={{ font: "800 24px var(--display)", letterSpacing: "-.03em" }}>{publicName ?? tr("Sin nombre")}</div>{!publicName && <button className="tap d-link" onClick={() => go("perfil")} style={{ marginTop: 6 }}>{tr("Ponte un nombre para que te encuentren →")}</button>}<div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{since ? tr("En HYPE desde {0}", fmtDate(since, { month: "long", year: "numeric" })) : ""}</div></div>
+            <button className="tap d-btn ghost sm" onClick={() => go("perfil")}>{tr("Editar perfil")}</button>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, width: "100%" }}>
-              {[[items.length, "Vistos"], [items.filter(w => w.rating).length, "Opiniones"], [following.length, "Amigos"]].map(([n, l]) => <div key={l} style={{ padding: "10px 6px", borderRadius: 14, background: "var(--raised)" }}><b style={{ display: "block", font: "900 20px var(--display)" }}>{n}</b><span className="muted" style={{ fontSize: 11.5 }}>{l}</span></div>)}
+              {[[items.length, tr("Vistos")], [items.filter(w => w.rating).length, tr("Opiniones")], [following.length, tr("Amigos")]].map(([n, l]) => <div key={l} style={{ padding: "10px 6px", borderRadius: 14, background: "var(--raised)" }}><b style={{ display: "block", font: "900 20px var(--display)" }}>{n}</b><span className="muted" style={{ fontSize: 11.5 }}>{l}</span></div>)}
             </div>
           </div>
-          {december && items.length > 0 && <button className="tap d-box" onClick={() => go("wrapped")} style={{ background: "var(--flame-deep)", border: 0, color: "#fff", textAlign: "left" }}><b style={{ font: "800 17px var(--display)" }}>Tu Wrapped {new Date().getFullYear()}</b><span style={{ fontSize: 13 }}>Tu año en series y pelis →</span></button>}
-          <button className="tap d-box" onClick={invite} style={{ textAlign: "left", color: "var(--ink)" }}><b style={{ font: "800 15px var(--sans)", color: "var(--fire-2)" }}>Invitar a tu cuadrilla +</b><span className="muted" style={{ fontSize: 12.5 }}>Copia tu enlace: quien lo abra pasará a seguirte, y tú a él.</span></button>
+          {december && items.length > 0 && <button className="tap d-box" onClick={() => go("wrapped")} style={{ background: "var(--flame-deep)", border: 0, color: "#fff", textAlign: "left" }}><b style={{ font: "800 17px var(--display)" }}>{tr("Tu Wrapped")} {new Date().getFullYear()}</b><span style={{ fontSize: 13 }}>{tr("Tu año en series y pelis →")}</span></button>}
+          <button className="tap d-box" onClick={invite} style={{ textAlign: "left", color: "var(--ink)" }}><b style={{ font: "800 15px var(--sans)", color: "var(--fire-2)" }}>{tr("Invitar a tu cuadrilla +")}</b><span className="muted" style={{ fontSize: 12.5 }}>{tr("Copia tu enlace: quien lo abra pasará a seguirte, y tú a él.")}</span></button>
         </aside>
         <section style={{ minWidth: 0 }}>
           <div className="d-tabs">{tabs.map(([k, l]) => <button key={k} className="tap" aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
@@ -535,10 +536,10 @@ export function DeskTu() {
           {tab === "vistos" && (
             <>
               <div className="d-filters" style={{ marginTop: 0 }}>
-                <div className="d-seg" style={{ width: 300 }}>{([["todo", "Todo"], ["tv", "Series"], ["movie", "Pelis"]] as const).map(([k, l]) => <button key={k} className="tap" aria-pressed={vt === k} onClick={() => setVt(k)}>{l}</button>)}</div>
-                <button className="tap d-link" onClick={() => setBest(b => !b)} style={{ marginLeft: "auto" }}>{best ? "Mejor nota" : "Más recientes"} ▾</button>
+                <div className="d-seg" style={{ width: 300 }}>{([["todo", tr("Todo")], ["tv", tr("Series")], ["movie", tr("Pelis")]] as const).map(([k, l]) => <button key={k} className="tap" aria-pressed={vt === k} onClick={() => setVt(k)}>{l}</button>)}</div>
+                <button className="tap d-link" onClick={() => setBest(b => !b)} style={{ marginLeft: "auto" }}>{best ? tr("Mejor nota") : tr("Más recientes")} ▾</button>
               </div>
-              {!shown.length ? <div className="d-empty" style={{ padding: 40 }}><p>Cuando marques «La he visto» en una ficha, aparecerá aquí.</p></div> : (
+              {!shown.length ? <div className="d-empty" style={{ padding: 40 }}><p>{tr("Cuando marques «La he visto» en una ficha, aparecerá aquí.")}</p></div> : (
                 <div className="d-grid">{shown.map(w => (
                   <button key={keyOf(w)} className="tap" onClick={() => open({ id: w.id, type: w.type, title: w.title, year: w.year, poster: w.poster })} style={{ textAlign: "left", color: "var(--ink)" }}>
                     <Poster m={w} /><span style={{ display: "block", marginTop: 6 }}><Flames n={w.rating} /></span>
@@ -551,8 +552,8 @@ export function DeskTu() {
           {tab === "gustos" && (
             <div className="d-two">
               <div className="d-box">
-                <h3 className="d-h3">Lo que más ves</h3>
-                {!genres.length ? <p className="muted" style={{ margin: 0 }}>Marca lo que ves y aquí saldrán tus géneros.</p> : genres.map(g => (
+                <h3 className="d-h3">{tr("Lo que más ves")}</h3>
+                {!genres.length ? <p className="muted" style={{ margin: 0 }}>{tr("Marca lo que ves y aquí saldrán tus géneros.")}</p> : genres.map(g => (
                   <div key={g.n} style={{ display: "flex", alignItems: "center", gap: 12, font: "700 14px var(--sans)" }}>
                     <span style={{ width: 130 }}>{g.n}</span>
                     <span style={{ flex: 1, height: 10, borderRadius: 5, background: "var(--raised)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: `${(g.pct / genres[0].pct) * 100}%`, background: "var(--flame)" }} /></span>
@@ -561,9 +562,9 @@ export function DeskTu() {
                 ))}
               </div>
               <div className="d-box">
-                <div className="d-box-head"><h3 className="d-h3">Tus plataformas</h3><button className="tap d-link" onClick={() => go("plataformas")}>Editar</button></div>
+                <div className="d-box-head"><h3 className="d-h3">{tr("Tus plataformas")}</h3><button className="tap d-link" onClick={() => go("plataformas")}>{tr("Editar")}</button></div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>{myPlatforms.map(id => <div key={id} style={{ display: "grid", justifyItems: "center", gap: 6, width: 72 }}><ProviderBadge p={{ id, name: platformNames[id] ?? "" }} size={52} /><span className="muted" style={{ fontSize: 11.5, textAlign: "center" }}>{platformNames[id]}</span></div>)}</div>
-                <button className="tap d-btn ghost" onClick={() => go("compensa")} style={{ justifyContent: "center" }}><span style={{ width: 18, height: 18, display: "grid" }}>{I.euro}</span>¿Te compensa cada una?</button>
+                <button className="tap d-btn ghost" onClick={() => go("compensa")} style={{ justifyContent: "center" }}><span style={{ width: 18, height: 18, display: "grid" }}>{I.euro}</span>{tr("¿Te compensa cada una?")}</button>
               </div>
             </div>
           )}
@@ -571,35 +572,35 @@ export function DeskTu() {
           {tab === "amigos" && (
             <div className="d-two">
               <div className="d-box">
-                <h3 className="d-h3">Buscar gente</h3>
-                <div className="d-bigsearch sm"><span style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.search}</span><input value={q} onChange={e => setQ(e.target.value)} placeholder="Nombre o correo de tu amigo…" aria-label="Buscar gente" /></div>
-                {q.trim().length >= 2 && (found === null ? <div className="skel" style={{ height: 100 }} /> : !found.length ? <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>{q.includes("@") ? "No hay ninguna cuenta con ese correo." : `No hay nadie que se llame «${q.trim()}». Si ya tiene cuenta, prueba con su correo exacto.`}</p> : found.map(p => {
+                <h3 className="d-h3">{tr("Buscar gente")}</h3>
+                <div className="d-bigsearch sm"><span style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.search}</span><input value={q} onChange={e => setQ(e.target.value)} placeholder={tr("Nombre o correo de tu amigo…")} aria-label={tr("Buscar gente")} /></div>
+                {q.trim().length >= 2 && (found === null ? <div className="skel" style={{ height: 100 }} /> : !found.length ? <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>{q.includes("@") ? tr("No hay ninguna cuenta con ese correo.") : tr("No hay nadie que se llame «{0}». Si ya tiene cuenta, prueba con su correo exacto.", q.trim())}</p> : found.map(p => {
                   const on = following.includes(p.id);
-                  return <PersonRow key={p.id} p={p} right={<button className="tap" onClick={() => (on ? unfollow(p.id) : follow(p.id))} style={{ minHeight: 34, padding: "0 14px", borderRadius: 999, font: "800 12.5px var(--sans)", background: on ? "var(--raised)" : "var(--flame-deep)", color: "#fff" }}>{on ? "Siguiendo" : "Seguir"}</button>} />;
+                  return <PersonRow key={p.id} p={p} right={<button className="tap" onClick={() => (on ? unfollow(p.id) : follow(p.id))} style={{ minHeight: 34, padding: "0 14px", borderRadius: 999, font: "800 12.5px var(--sans)", background: on ? "var(--raised)" : "var(--flame-deep)", color: "#fff" }}>{on ? tr("Siguiendo") : tr("Seguir")}</button>} />;
                 }))}
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button className="tap d-btn ghost sm" onClick={invite} style={{ flex: 1, justifyContent: "center" }}>Copiar mi enlace</button>
-                  <button className="tap d-btn ghost sm" onClick={() => go("match")} style={{ flex: 1, justifyContent: "center" }}>Tu match</button>
+                  <button className="tap d-btn ghost sm" onClick={invite} style={{ flex: 1, justifyContent: "center" }}>{tr("Copiar mi enlace")}</button>
+                  <button className="tap d-btn ghost sm" onClick={() => go("match")} style={{ flex: 1, justifyContent: "center" }}>{tr("Tu match")}</button>
                 </div>
               </div>
               {groups.length > 0 && (
                 <div className="d-box" style={{ gridColumn: "1 / -1" }}>
-                  <div className="d-box-head"><h3 className="d-h3">Tus grupos</h3><span className="muted" style={{ fontSize: 12.5 }}>Para «Esta noche», con un toque</span></div>
+                  <div className="d-box-head"><h3 className="d-h3">{tr("Tus grupos")}</h3><span className="muted" style={{ fontSize: 12.5 }}>{tr("Para «Esta noche», con un toque")}</span></div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
                     {groups.map(g => (
                       <span key={g.id} className="chip" style={{ display: "inline-flex", alignItems: "center", gap: 8, paddingRight: 8 }}>
                         <span style={{ display: "flex" }}>{g.members.slice(0, 3).map((m, i) => { const p = friends?.find(f => f.id === m); return <span key={m} style={{ marginLeft: i ? -8 : 0 }}><Avatar name={p?.name ?? "?"} hue={p?.hue ?? 20} src={p?.avatar} size={22} /></span>; })}</span>
                         {g.name}
-                        <button className="tap" onClick={() => delGroup(g)} aria-label={`Borrar el grupo ${g.name}`} title="Borrar el grupo" style={{ width: 22, height: 22, borderRadius: "50%", display: "grid", placeItems: "center", color: "#ff8a98" }}><span style={{ width: 12, height: 12, display: "grid" }}>{I.close}</span></button>
+                        <button className="tap" onClick={() => delGroup(g)} aria-label={tr("Borrar el grupo {0}", g.name)} title={tr("Borrar el grupo")} style={{ width: 22, height: 22, borderRadius: "50%", display: "grid", placeItems: "center", color: "#ff8a98" }}><span style={{ width: 12, height: 12, display: "grid" }}>{I.close}</span></button>
                       </span>
                     ))}
                   </div>
                 </div>
               )}
               <div className="d-box">
-                <div className="d-box-head"><h3 className="d-h3">A quién sigues</h3><button className="tap d-link" onClick={() => go("amigos")}>Lo último de tus amigos</button></div>
-                {friends === null ? <div className="skel" style={{ height: 120 }} /> : !friends.length ? <p className="muted" style={{ margin: 0 }}>Aún no sigues a nadie. Búscales a la izquierda.</p> : friends.map(p => (
-                  <PersonRow key={p.id} p={p} right={<button className="tap" onClick={() => unfollow(p.id)} style={{ minHeight: 32, padding: "0 12px", borderRadius: 999, font: "800 12px var(--sans)", background: "var(--raised)", color: "var(--ink)" }}>Dejar de seguir</button>} />
+                <div className="d-box-head"><h3 className="d-h3">{tr("A quién sigues")}</h3><button className="tap d-link" onClick={() => go("amigos")}>{tr("Lo último de tus amigos")}</button></div>
+                {friends === null ? <div className="skel" style={{ height: 120 }} /> : !friends.length ? <p className="muted" style={{ margin: 0 }}>{tr("Aún no sigues a nadie. Búscales a la izquierda.")}</p> : friends.map(p => (
+                  <PersonRow key={p.id} p={p} right={<button className="tap" onClick={() => unfollow(p.id)} style={{ minHeight: 32, padding: "0 12px", borderRadius: 999, font: "800 12px var(--sans)", background: "var(--raised)", color: "var(--ink)" }}>{tr("Dejar de seguir")}</button>} />
                 ))}
               </div>
             </div>
@@ -608,24 +609,37 @@ export function DeskTu() {
           {tab === "ajustes" && (
             <div className="d-two">
               <div className="d-box">
-                <h3 className="d-h3">Avisos</h3>
+                <h3 className="d-h3">{tr("Idioma")}</h3>
+                <div role="radiogroup" aria-label={tr("Idioma")} style={{ display: "grid", gap: 8 }}>
+                  {LANGS.map(l => (
+                    <button key={l.code} className="tap" role="radio" aria-checked={l.code === LANG} lang={l.code} onClick={() => l.code !== LANG && setLang(l.code)}
+                      style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", borderRadius: 14, textAlign: "left", color: "var(--ink)", background: l.code === LANG ? "var(--raised)" : "transparent", border: l.code === LANG ? "2px solid var(--ink)" : "1px solid var(--line)" }}>
+                      <span aria-hidden style={{ width: 36, height: 36, borderRadius: 11, display: "grid", placeItems: "center", background: l.code === LANG ? "var(--flame-deep)" : "var(--raised)", font: "900 12px var(--display)", textTransform: "uppercase" }}>{l.code}</span>
+                      <span style={{ flex: 1 }}><b style={{ display: "block", font: "800 14.5px var(--sans)" }}>{l.native}</b><span className="muted" style={{ fontSize: 12.5 }}>«{l.sample}»</span></span>
+                      {l.code === LANG && <span aria-hidden style={{ color: "var(--flash)", font: "900 15px var(--sans)" }}>✓</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="d-box">
+                <h3 className="d-h3">{tr("Avisos")}</h3>
                 {push === "on" || push === "off" ? (
                   <>
                     <button className="tap" role="switch" aria-checked={push === "on"} onClick={async () => { if (!cloud) return; const n = push === "on" ? await disablePush(cloud) : await enablePush(cloud); setPush(n); }} style={{ display: "flex", alignItems: "center", gap: 12, color: "var(--ink)", textAlign: "left" }}>
-                      <span style={{ flex: 1 }}><b style={{ display: "block", font: "800 14.5px var(--sans)" }}>Avisos en este ordenador</b><span className="muted" style={{ fontSize: 12.5 }}>Cuando algo de tu radar llegue a tus plataformas</span></span><Switch on={push === "on"} />
+                      <span style={{ flex: 1 }}><b style={{ display: "block", font: "800 14.5px var(--sans)" }}>{tr("Avisos en este ordenador")}</b><span className="muted" style={{ fontSize: 12.5 }}>{tr("Cuando algo de tu radar llegue a tus plataformas")}</span></span><Switch on={push === "on"} />
                     </button>
-                    {push === "on" && <button className="tap d-btn ghost sm" onClick={async () => { const t = await accessToken(); if (!t) return; const r = await sendTestPush(t).catch(() => null); notify(r?.sent ? { title: "Aviso enviado" } : { title: "No se ha podido enviar" }); }}>Enviar un aviso de prueba</button>}
+                    {push === "on" && <button className="tap d-btn ghost sm" onClick={async () => { const t = await accessToken(); if (!t) return; const r = await sendTestPush(t).catch(() => null); notify(r?.sent ? { title: tr("Aviso enviado") } : { title: tr("No se ha podido enviar") }); }}>{tr("Enviar un aviso de prueba")}</button>}
                   </>
-                ) : <p className="muted" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5 }}>{push === "denied" ? "Has bloqueado los avisos en este navegador. Actívalos desde el candado de la barra de direcciones." : push === "unsupported" ? "Este navegador no admite avisos." : "Comprobando…"}</p>}
-                <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>Los avisos del móvil se activan desde la app del móvil.</p>
+                ) : <p className="muted" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5 }}>{push === "denied" ? tr("Has bloqueado los avisos en este navegador. Actívalos desde el candado de la barra de direcciones.") : push === "unsupported" ? tr("Este navegador no admite avisos.") : tr("Comprobando…")}</p>}
+                <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>{tr("Los avisos del móvil se activan desde la app del móvil.")}</p>
               </div>
               <div className="d-box">
-                <h3 className="d-h3">Cuenta</h3>
-                <div style={{ display: "flex", justifyContent: "space-between", font: "700 14px var(--sans)" }}><span>Correo</span><span className="muted">{user?.email}</span></div>
-                <button className="tap d-btn ghost sm" onClick={async () => { if (!user?.email) return; const r = await resetPassword(user.email); notify(r.ok ? { title: "Correo enviado", text: "Mira tu correo para cambiar la contraseña." } : { title: "No se ha podido enviar" }); }}>Cambiar contraseña</button>
-                <button className="tap d-btn ghost sm" onClick={() => (confirmOut ? resetAll() : setConfirmOut(true))} style={confirmOut ? { color: "#ff8a98" } : undefined}>{confirmOut ? "Pulsa otra vez para cerrar sesión" : "Cerrar sesión"}</button>
-                <button className="tap" onClick={async () => { if (delStep < 2) { setDelStep(delStep + 1); return; } if (!(await deleteAccount())) { notify({ title: "No se ha podido borrar la cuenta" }); setDelStep(0); } }} style={{ minHeight: 40, color: "#ff8a98", font: "700 13px var(--sans)", textAlign: "center" }}>
-                  {delStep === 0 ? "Borrar mi cuenta" : delStep === 1 ? "Se borrará todo. ¿Seguro?" : "Pulsa otra vez para borrarla para siempre"}
+                <h3 className="d-h3">{tr("Cuenta")}</h3>
+                <div style={{ display: "flex", justifyContent: "space-between", font: "700 14px var(--sans)" }}><span>{tr("Correo")}</span><span className="muted">{user?.email}</span></div>
+                <button className="tap d-btn ghost sm" onClick={async () => { if (!user?.email) return; const r = await resetPassword(user.email); notify(r.ok ? { title: tr("Correo enviado"), text: tr("Mira tu correo para cambiar la contraseña.") } : { title: tr("No se ha podido enviar") }); }}>{tr("Cambiar contraseña")}</button>
+                <button className="tap d-btn ghost sm" onClick={() => (confirmOut ? resetAll() : setConfirmOut(true))} style={confirmOut ? { color: "#ff8a98" } : undefined}>{confirmOut ? tr("Pulsa otra vez para cerrar sesión") : tr("Cerrar sesión")}</button>
+                <button className="tap" onClick={async () => { if (delStep < 2) { setDelStep(delStep + 1); return; } if (!(await deleteAccount())) { notify({ title: tr("No se ha podido borrar la cuenta") }); setDelStep(0); } }} style={{ minHeight: 40, color: "#ff8a98", font: "700 13px var(--sans)", textAlign: "center" }}>
+                  {delStep === 0 ? tr("Borrar mi cuenta") : delStep === 1 ? tr("Se borrará todo. ¿Seguro?") : tr("Pulsa otra vez para borrarla para siempre")}
                 </button>
               </div>
             </div>

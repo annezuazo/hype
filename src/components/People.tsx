@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useHype } from "../store";
 import { I } from "./ui";
@@ -59,7 +60,7 @@ export function SearchBox({ value, onChange, placeholder, autoFocus }: { value: 
       <span style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.search}</span>
       <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} autoFocus={autoFocus} enterKeyHint="search"
         style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", fontSize: 16, color: "var(--ink)" }} />
-      {value && <button type="button" className="tap" onClick={() => onChange("")} aria-label="Borrar" style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.close}</button>}
+      {value && <button type="button" className="tap" onClick={() => onChange("")} aria-label={tr("Borrar")} style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.close}</button>}
     </div>
   );
 }
@@ -86,7 +87,7 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
           <span aria-hidden style={{ display: "block", width: 40, height: 5, borderRadius: 3, background: "rgba(255,243,236,.2)", margin: "0 auto 12px" }} />
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <h2 className="h2" style={{ fontSize: 18, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</h2>
-            <button className="tap icon-btn" onClick={onClose} aria-label="Cerrar" style={{ border: 0, flexShrink: 0 }}>{I.close}</button>
+            <button className="tap icon-btn" onClick={onClose} aria-label={tr("Cerrar")} style={{ border: 0, flexShrink: 0 }}>{I.close}</button>
           </div>
         </div>
         <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "10px 20px" }}>{children}</div>
@@ -114,13 +115,13 @@ export function PeoplePicker({ title, exclude = [], multi, confirmLabel, onDone,
   return (
     <Sheet title={title} onClose={onClose} footer={
       <button className="tap btn primary" onClick={done} disabled={!sel.length || busy} style={{ opacity: sel.length ? 1 : 0.5 }}>
-        {busy ? "Un momento…" : sel.length > 1 ? `${confirmLabel} (${sel.length})` : confirmLabel}
+        {busy ? tr("Un momento…") : sel.length > 1 ? `${confirmLabel} (${sel.length})` : confirmLabel}
       </button>
     }>
-      <SearchBox value={q} onChange={setQ} placeholder="Nombre o correo…" />
-      <div className="label" style={{ margin: "16px 0 4px" }}>{q.trim().length >= 2 ? "En HYPE" : "Tus amigos"}</div>
+      <SearchBox value={q} onChange={setQ} placeholder={tr("Nombre o correo…")} />
+      <div className="label" style={{ margin: "16px 0 4px" }}>{q.trim().length >= 2 ? tr("En HYPE") : tr("Tus amigos")}</div>
       {list === null ? (q.trim().length >= 2 ? <div className="skel" style={{ height: 120 }} /> : <div className="skel" style={{ height: 120 }} />)
-        : !list.length ? <div className="muted" style={{ fontSize: 14, padding: "16px 0", lineHeight: 1.5 }}>{q.trim().length >= 2 ? (q.includes("@") ? "No hay ninguna cuenta con ese correo." : `No hay nadie que se llame «${q.trim()}». Prueba con su correo exacto.`) : emptyFriends ?? "Aún no sigues a nadie. Busca a tus amigos por su nombre o su correo."}</div>
+        : !list.length ? <div className="muted" style={{ fontSize: 14, padding: "16px 0", lineHeight: 1.5 }}>{q.trim().length >= 2 ? (q.includes("@") ? tr("No hay ninguna cuenta con ese correo.") : tr("No hay nadie que se llame «{0}». Prueba con su correo exacto.", q.trim())) : emptyFriends ?? tr("Aún no sigues a nadie. Busca a tus amigos por su nombre o su correo.")}</div>
         : list.map(p => (
           <button key={p.id} className="tap" onClick={() => toggle(p)} aria-pressed={on(p)} style={{ display: "block", width: "100%", textAlign: "left", color: "var(--ink)" }}>
             <PersonRow p={p} right={

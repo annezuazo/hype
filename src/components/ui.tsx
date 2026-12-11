@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { IMG, logoFor } from "../api";
 import { useEmbers } from "../lib/embers";
@@ -58,7 +59,7 @@ export function Poster({ m, width, tag, onClick, showFlame }: { m: Pick<Media, "
       {src && !failed
         ? <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} />
         : <div className="ph" style={{ background: `linear-gradient(160deg, hsl(${hue} 78% 36%), hsl(${hue - 22} 62% 13%))` }}>{m.title}</div>}
-      {showFlame && <span className="flame" aria-label="En tu radar">{I.flame}</span>}
+      {showFlame && <span className="flame" aria-label={tr("En tu radar")}>{I.flame}</span>}
       {tag && <span className={`tag ${tag.ok ? "ok" : "wait"}`}>{tag.text}</span>}
     </div>
   );
@@ -72,7 +73,7 @@ export function MediaCard({ m, width }: { m: Media; width?: number }) {
     <div style={{ width: width ?? "100%", flexShrink: 0 }}>
       <Poster m={m} width={width} onClick={() => open(m)} showFlame={inRadar(m)} />
       <div className="card-title">{m.title}</div>
-      <div className="card-sub">{m.type === "movie" ? "Peli" : "Serie"}{m.year ? ` · ${m.year}` : ""}</div>
+      <div className="card-sub">{m.type === "movie" ? tr("Peli") : tr("Serie")}{m.year ? ` · ${m.year}` : ""}</div>
     </div>
   );
 }
@@ -99,7 +100,7 @@ export function Header({ title, right, back }: { title: ReactNode; right?: React
   const { back: goBack } = useHype();
   return (
     <header style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 20px 14px", flexShrink: 0 }}>
-      {back && <button className="tap icon-btn" onClick={goBack} aria-label="Volver" style={{ border: 0, marginLeft: -10 }}>{I.back}</button>}
+      {back && <button className="tap icon-btn" onClick={goBack} aria-label={tr("Volver")} style={{ border: 0, marginLeft: -10 }}>{I.back}</button>}
       <h1 className="h1" style={{ flex: 1 }}>{title}</h1>
       {right}
     </header>
@@ -129,16 +130,16 @@ export function SkelRow({ n = 4, width = 118 }: { n?: number; width?: number }) 
 export function DemoNote() {
   const { demo } = useHype();
   if (!demo) return null;
-  return <div className="demo-note">Modo demo: títulos inventados. Pon tu clave de TMDB en Vercel y aparecerán las series y pelis reales.</div>;
+  return <div className="demo-note">{tr("Modo demo: títulos inventados. Pon tu clave de TMDB en Vercel y aparecerán las series y pelis reales.")}</div>;
 }
 
 // ─── Barra de pestañas ──────────────────────────────────────────────────────
 const TABS: { s: Screen; label: string; icon: ReactNode }[] = [
-  { s: "inicio", label: "Inicio", icon: I.home },
-  { s: "buscar", label: "Buscar", icon: I.search },
-  { s: "quevemos", label: "¿Qué vemos?", icon: I.dice },
-  { s: "radar", label: "Radar", icon: I.flame },
-  { s: "ajustes", label: "Tú", icon: I.user },
+  { s: "inicio", label: tr("Inicio"), icon: I.home },
+  { s: "buscar", label: tr("Buscar"), icon: I.search },
+  { s: "quevemos", label: tr("¿Qué vemos?"), icon: I.dice },
+  { s: "radar", label: tr("Radar"), icon: I.flame },
+  { s: "ajustes", label: tr("Tú"), icon: I.user },
 ];
 export const TAB_SCREENS: Screen[] = TABS.map(t => t.s);
 
@@ -186,9 +187,9 @@ export function Banner({ framed }: { framed: boolean }) {
                 <span style={{ flex: 1, minWidth: 0 }}>{notice.text}</span>
               </span>
             </span>
-            {notice.onTap && <span style={{ padding: "9px 14px", borderRadius: 999, background: "var(--ink)", color: "var(--bg)", font: "800 12.5px var(--sans)", flexShrink: 0 }}>Ver</span>}
+            {notice.onTap && <span style={{ padding: "9px 14px", borderRadius: 999, background: "var(--ink)", color: "var(--bg)", font: "800 12.5px var(--sans)", flexShrink: 0 }}>{tr("Ver")}</span>}
           </button>
-          <button className="tap" onClick={hideNotice} aria-label="Cerrar" style={{ width: 30, height: 30, flexShrink: 0, color: "var(--low)", font: "800 18px var(--sans)" }}>×</button>
+          <button className="tap" onClick={hideNotice} aria-label={tr("Cerrar")} style={{ width: 30, height: 30, flexShrink: 0, color: "var(--low)", font: "800 18px var(--sans)" }}>×</button>
           <span className="toast-time" style={{ animationDuration: `${ms}ms` }} />
         </div>
       );
@@ -199,7 +200,7 @@ export function Banner({ framed }: { framed: boolean }) {
       <button key={notice.id} className="toast-pill" role="status" style={{ bottom }} onClick={() => { hideNotice(); notice.onTap?.(); }}>
         <span style={{ width: 22, height: 22, flexShrink: 0, borderRadius: 11, display: "grid", placeItems: "center", background: bad ? "#ff5a6e" : "var(--flash)", color: bad ? "#fff" : "var(--on-flash)", font: "900 12px var(--sans)" }}>{bad ? "!" : "✓"}</span>
         <span style={{ minWidth: 0, textAlign: "left" }}>
-          <span style={{ display: "block", font: "800 13.5px var(--sans)" }}>{notice.title ?? "Hecho"}</span>
+          <span style={{ display: "block", font: "800 13.5px var(--sans)" }}>{notice.title ?? tr("Hecho")}</span>
           {notice.text && <span style={{ display: "block", font: "600 12px/1.35 var(--sans)", opacity: 0.7, marginTop: 1 }}>{notice.text}</span>}
         </span>
       </button>
@@ -213,7 +214,7 @@ export function Banner({ framed }: { framed: boolean }) {
       {showcase ? <img className="banner-app" src="/icon-192.png" alt="" aria-hidden /> : <span className="ico" aria-hidden>H</span>}
       <span style={{ flex: 1, minWidth: 0, font: "500 13.5px/1.35 var(--sans)" }}>
         <span style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 2 }}>
-          <b>{notice.title ?? "HYPE"}</b><small>ahora</small>
+          <b>{notice.title ?? "HYPE"}</b><small>{tr("ahora")}</small>
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {notice.provider && <ProviderBadge p={notice.provider} size={18} />}

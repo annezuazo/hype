@@ -5,7 +5,7 @@ import { Bienvenida, Cuenta, Plataformas } from "./screens/Onboarding";
 import { Buscar, Inicio } from "./screens/Home";
 import { Detalle } from "./screens/Detalle";
 import { QueVemos, Radar } from "./screens/More";
-import { Perfil, Tu, Vistos } from "./screens/Tu";
+import { Config, Perfil, Tu, Vistos } from "./screens/Tu";
 import { Avisos, Calendario } from "./screens/Agenda";
 import { Lista, Listas } from "./screens/Listas";
 import { Compensa } from "./screens/Compensa";
@@ -23,6 +23,7 @@ export const SCREENS: Record<Screen, () => JSX.Element | null> = {
   quevemos: QueVemos,
   radar: Radar,
   ajustes: Tu,
+  config: Config,
   vistos: Vistos,
   perfil: Perfil,
   calendario: Calendario,

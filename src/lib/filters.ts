@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 // Filtros de Buscar (los usan el móvil y el ordenador)
 import { discover, onPlatforms, search, trending } from "../api";
 import { catByKey, catGenres } from "../genres";
@@ -6,14 +7,14 @@ import type { Media, MediaType } from "../types";
 export type Filters = { type: "all" | MediaType; cats: string[]; years: string | null; minRating: number; maxRuntime: number };
 export const NO_FILTERS: Filters = { type: "all", cats: [], years: null, minRating: 0, maxRuntime: 0 };
 export const YEARS: { key: string; label: string; from?: number; to?: number }[] = [
-  { key: "nuevo", label: "Este año y el pasado", from: new Date().getFullYear() - 1 },
-  { key: "2020", label: "Años 2020", from: 2020, to: 2029 },
-  { key: "2010", label: "Años 2010", from: 2010, to: 2019 },
-  { key: "2000", label: "Años 2000", from: 2000, to: 2009 },
-  { key: "clasico", label: "Clásicos (antes del 2000)", to: 1999 },
+  { key: "nuevo", label: tr("Este año y el pasado"), from: new Date().getFullYear() - 1 },
+  { key: "2020", label: tr("Años 2020"), from: 2020, to: 2029 },
+  { key: "2010", label: tr("Años 2010"), from: 2010, to: 2019 },
+  { key: "2000", label: tr("Años 2000"), from: 2000, to: 2009 },
+  { key: "clasico", label: tr("Clásicos (antes del 2000)"), to: 1999 },
 ];
-export const RATINGS = [{ v: 0, label: "Cualquiera" }, { v: 6, label: "+6" }, { v: 7, label: "+7" }, { v: 8, label: "+8" }];
-export const RUNTIMES = [{ v: 0, label: "Me da igual" }, { v: 100, label: "Menos de 1 h 40" }, { v: 120, label: "Menos de 2 h" }];
+export const RATINGS = [{ v: 0, label: tr("Cualquiera") }, { v: 6, label: "+6" }, { v: 7, label: "+7" }, { v: 8, label: "+8" }];
+export const RUNTIMES = [{ v: 0, label: tr("Me da igual") }, { v: 100, label: tr("Menos de 1 h 40") }, { v: 120, label: tr("Menos de 2 h") }];
 
 /** Cuántos filtros hay puestos (sin contar «solo mis plataformas») */
 export const countFilters = (f: Filters) => Number(f.type !== "all") + f.cats.length + Number(!!f.years) + Number(!!f.minRating) + Number(!!f.maxRuntime);

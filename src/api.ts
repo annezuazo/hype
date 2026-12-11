@@ -1,3 +1,4 @@
+import { TMDB_LANG, tr } from "./i18n";
 // Acceso a TMDB a través de /api/tmdb (la función de Vercel que guarda la clave).
 // Si la función no responde (sin clave, sin conexión o probando en local), usamos datos de ejemplo.
 
@@ -24,6 +25,7 @@ const cache = new Map<string, unknown>();
 
 async function tmdb<T = any>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
   const q = new URLSearchParams({ path });
+  if (TMDB_LANG !== "es-ES" && !("language" in params)) q.set("language", TMDB_LANG);
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") q.set(k, String(v));
   const key = q.toString();
   if (cache.has(key)) return cache.get(key) as T;
@@ -113,7 +115,7 @@ export async function search(query: string): Promise<Media[]> {
 export async function details(type: MediaType, id: number): Promise<Detail> {
   const d = await tmdb(`${type}/${id}`, { append_to_response: "watch/providers,credits,videos", include_video_language: "es,en,null" });
   const vids: any[] = (d.videos?.results ?? []).filter((v: any) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"));
-  const rank = (v: any) => (v.iso_639_1 === "es" ? (v.iso_3166_1 === "ES" ? 0 : 2) : 6) + (v.type === "Trailer" ? 0 : 1) + (v.official ? 0 : 0.5);
+  const rank = (v: any) => (TMDB_LANG === "en-US" ? (v.iso_639_1 === "en" ? 0 : 6) : v.iso_639_1 === "es" ? (v.iso_3166_1 === "ES" ? 0 : 2) : 6) + (v.type === "Trailer" ? 0 : 1) + (v.official ? 0 : 0.5);
   const trailer = vids.sort((a, b) => rank(a) - rank(b))[0]?.key;
   const base = toMedia({ ...d, media_type: type }) as Media;
   return {
@@ -138,7 +140,7 @@ export async function details(type: MediaType, id: number): Promise<Detail> {
 
 export async function season(id: number, n: number): Promise<Episode[]> {
   const d = await tmdb(`tv/${id}/season/${n}`);
-  return (d.episodes ?? []).map((e: any) => ({ n: e.episode_number, name: e.name || `Capítulo ${e.episode_number}`, runtime: e.runtime ?? undefined, air: e.air_date ?? undefined }));
+  return (d.episodes ?? []).map((e: any) => ({ n: e.episode_number, name: e.name || tr("Capítulo {0}", e.episode_number), runtime: e.runtime ?? undefined, air: e.air_date ?? undefined }));
 }
 
 export async function whereToWatch(type: MediaType, id: number): Promise<WhereToWatch> {
