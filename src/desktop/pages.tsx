@@ -1,6 +1,6 @@
 // Páginas de la versión de escritorio: pensadas para pantalla grande (no son las del móvil estiradas)
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { IMG, details, providerLink, whereToWatch } from "../api";
+import { IMG, details, providerLink, upcomingMonth, whereToWatch } from "../api";
 import { keyOf, useHype } from "../store";
 import type { Detail, Media, MediaType, Provider, RadarItem } from "../types";
 import { CATEGORIES } from "../genres";
@@ -10,8 +10,8 @@ import { HypePeopleRow, PeopleRow } from "../screens/Descubrir";
 import { I, Poster, ProviderBadge } from "../components/ui";
 import { Avatar, GENRE_NAME } from "../screens/Social";
 import { PeoplePicker, PersonRow, usePeopleSearch, useFriends, type Person } from "../components/People";
-import { Avisos } from "../screens/Agenda";
-import { addDays, dayLabel, myAgenda, today, type AgendaItem } from "../lib/agenda";
+import { Avisos, fullDay, monthKey, monthName, nextMonth } from "../screens/Agenda";
+import { dayLabel, myAgenda, today, type AgendaItem } from "../lib/agenda";
 import { disablePush, enablePush, pushState, sendTestPush, type PushState } from "../lib/push";
 import { Card, Preview, Skel, useHover } from "./common";
 import { radarStatus } from "../screens/Home";
@@ -381,41 +381,59 @@ export function DeskLista() {
   );
 }
 
-// ─── Estrenos: calendario de dos semanas ────────────────────────────────────
+// ─── Estrenos: el mes entero ────────────────────────────────────────────────
 export function DeskEstrenos() {
   const { radar, progress, watched, open, myPlatforms } = useHype();
   const [tab, setTab] = useState<"mio" | "todo">("mio");
   const [mine, setMine] = useState<AgendaItem[] | null>(null);
   const [all, setAll] = useState<AgendaItem[] | null>(null);
-  const [week, setWeek] = useState(0);
+  const [mk, setMk] = useState(monthKey(today()));
+  const [f, setF] = useState<"all" | "tv" | "movie" | "mine">("all");
   useEffect(() => { myAgenda(radar, progress, watched).then(setMine).catch(() => setMine([])); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (tab !== "todo" || all) return;
-    import("../api").then(({ upcoming }) => upcoming(myPlatforms)).then(list => setAll(list.filter(m => m.date >= today()).map(m => ({ date: m.date, media: { id: m.id, type: m.type, title: m.title, poster: m.poster }, kind: m.type === "movie" ? "peli" : "serie", label: m.type === "movie" ? "Peli" : "Serie nueva" } as AgendaItem)))).catch(() => setAll([]));
-  }, [tab, all, myPlatforms]);
-  const list = tab === "mio" ? mine : all;
-  // Semana empezando en lunes
-  const monday = useMemo(() => { const d = new Date(today() + "T12:00:00"); const wd = (d.getDay() + 6) % 7; return addDays(today(), -wd + week * 14); }, [week]);
-  const days = Array.from({ length: 14 }, (_, i) => addDays(monday, i));
-  const later = (list ?? []).filter(i => i.date > days[13]);
+    if (tab !== "todo") return;
+    setAll(null);
+    let ok = true;
+    upcomingMonth(mk, { type: f === "mine" ? "all" : f, providers: f === "mine" ? myPlatforms : undefined })
+      .then(list => ok && setAll(list.map(m => ({ date: m.date, media: { id: m.id, type: m.type, title: m.title, poster: m.poster }, kind: m.type === "movie" ? "peli" : "serie", label: m.type === "movie" ? "Peli" : "Serie nueva" } as AgendaItem))))
+      .catch(() => ok && setAll([]));
+    return () => { ok = false; };
+  }, [tab, mk, f, myPlatforms]);
+  const list = (tab === "mio" ? mine : all)?.filter(i => monthKey(i.date) === mk) ?? null;
+  const [y, m] = mk.split("-").map(Number);
+  const firstDow = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const nDays = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cells: (string | null)[] = [...Array(firstDow).fill(null), ...Array.from({ length: nDays }, (_, i) => `${mk}-${String(i + 1).padStart(2, "0")}`)];
+  while (cells.length % 7) cells.push(null);
   const T = today();
+  const thisMonth = mk === monthKey(T);
   return (
     <div className="d-page d-pad" style={{ paddingTop: 110 }}>
       <PageHead title="Estrenos" sub="Cuándo sale lo que esperas" right={<>
         <div className="d-seg" style={{ width: 320, gridTemplateColumns: "1fr 1fr" }}>
           <button className="tap" aria-pressed={tab === "mio"} onClick={() => setTab("mio")}>Lo tuyo</button>
-          <button className="tap" aria-pressed={tab === "todo"} onClick={() => setTab("todo")}>Próximos estrenos</button>
+          <button className="tap" aria-pressed={tab === "todo"} onClick={() => setTab("todo")}>Todos los estrenos</button>
         </div>
-        <button className="tap d-round" onClick={() => setWeek(w => Math.max(0, w - 1))} disabled={week === 0} aria-label="Semanas anteriores"><span style={{ width: 18, height: 18, display: "grid" }}>{I.back}</span></button>
-        <button className="tap d-round" onClick={() => setWeek(w => w + 1)} aria-label="Semanas siguientes"><span style={{ width: 18, height: 18, display: "grid", transform: "rotate(180deg)" }}>{I.back}</span></button>
       </>} />
+      <div style={{ display: "flex", alignItems: "center", gap: 14, margin: "0 0 18px" }}>
+        <button className="tap d-round" onClick={() => setMk(nextMonth(mk, -1))} aria-label="Mes anterior"><span style={{ width: 18, height: 18, display: "grid" }}>{I.back}</span></button>
+        <h2 aria-live="polite" style={{ margin: 0, minWidth: 260, textAlign: "center", font: "900 28px var(--display)", letterSpacing: "-.05em" }}>{monthName(mk)}</h2>
+        <button className="tap d-round" onClick={() => setMk(nextMonth(mk, 1))} aria-label="Mes siguiente"><span style={{ width: 18, height: 18, display: "grid", transform: "rotate(180deg)" }}>{I.back}</span></button>
+        {!thisMonth && <button className="tap d-link" onClick={() => setMk(monthKey(T))} style={{ marginLeft: 6 }}>Hoy</button>}
+        {tab === "todo" && (
+          <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+            {([["all", "Todo"], ["tv", "Series"], ["movie", "Pelis"], ...(myPlatforms.length ? [["mine", "Mis plataformas"]] : [])] as [typeof f, string][]).map(([k, l]) => <button key={k} className={`tap chip${f === k ? " on" : ""}`} aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>)}
+          </div>
+        )}
+      </div>
       <div className="d-cal">
         {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map(d => <div key={d} className="d-cal-wd">{d}</div>)}
-        {days.map(d => {
+        {cells.map((d, k) => {
+          if (!d) return <div key={`e${k}`} className="d-cal-day past" style={{ opacity: 0.25 }} />;
           const its = (list ?? []).filter(i => i.date === d), dt = new Date(d + "T12:00:00");
           return (
             <div key={d} className={`d-cal-day${d === T ? " today" : ""}${d < T ? " past" : ""}`}>
-              <span className="d-cal-n">{dt.getDate()}{dt.getDate() === 1 || d === days[0] ? <small> {dt.toLocaleDateString("es-ES", { month: "short" })}</small> : null}</span>
+              <span className="d-cal-n">{dt.getDate()}</span>
               {list === null ? null : its.slice(0, 3).map(i => (
                 <button key={`${keyOf(i.media)}-${i.label}`} className="tap d-cal-item" onClick={() => open(i.media)}>
                   <span style={{ width: 30, flexShrink: 0 }}><Poster m={i.media} width={30} /></span>
@@ -428,19 +446,19 @@ export function DeskEstrenos() {
         })}
       </div>
       {list === null && <div className="skel" style={{ height: 80, marginTop: 20 }} />}
-      {later.length > 0 && (
+      {list && list.length > 0 && (
         <section style={{ marginTop: 34 }}>
-          <div className="d-row-head" style={{ padding: 0 }}><h2>Más adelante</h2></div>
-          <div className="d-grid">{later.slice(0, 24).map(i => (
-            <button key={`${keyOf(i.media)}-${i.date}`} className="tap" onClick={() => open(i.media)} style={{ textAlign: "left", color: "var(--ink)" }}>
+          <div className="d-row-head" style={{ padding: 0 }}><h2>{tab === "mio" ? "Lo tuyo" : "Todos los estrenos"} de {monthName(mk, false).toLowerCase()}</h2><span className="muted" style={{ font: "700 13px var(--sans)" }}>{list.length}</span></div>
+          <div className="d-grid">{list.map(i => (
+            <button key={`${keyOf(i.media)}-${i.date}-${i.label}`} className="tap" onClick={() => open(i.media)} style={{ textAlign: "left", color: "var(--ink)" }}>
               <Poster m={i.media} />
               <b style={{ display: "block", font: "800 13px var(--sans)", marginTop: 6 }}>{i.media.title}</b>
-              <span className="muted" style={{ fontSize: 12 }}>{dayLabel(i.date)} · {i.label}</span>
+              <span className="muted" style={{ fontSize: 12 }}>{fullDay(i.date)} · {i.label}</span>
             </button>
           ))}</div>
         </section>
       )}
-      {list && !list.length && <div className="d-empty" style={{ padding: 40 }}><p>{tab === "mio" ? "Cuando tengas series en el radar o vayas siguiendo una, aquí verás cuándo salen los capítulos." : "No hemos encontrado estrenos próximos."}</p></div>}
+      {list && !list.length && <div className="d-empty" style={{ padding: 40 }}><p>{tab === "mio" ? "Este mes no sale nada de lo tuyo. Aquí verás los capítulos de lo que sigues y lo de tu radar." : "No hemos encontrado estrenos este mes."}</p></div>}
     </div>
   );
 }

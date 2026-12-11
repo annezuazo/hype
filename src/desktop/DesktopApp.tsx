@@ -18,6 +18,8 @@ import { Parecidas, RemindButton, useBecause } from "../screens/Descubrir";
 import "./desktop.css";
 import { Card, Modal, Preview, Row, Skel, SoundBtn, Trailer, useHover, useWatchOn } from "./common";
 import { DeskBuscar, DeskEstrenos, DeskLista, DeskListas, DeskRadar, DeskTu, InboxPop } from "./pages";
+import { PosterWall, BigH } from "../components/PosterWall";
+import { Cuenta } from "../screens/Onboarding";
 
 const AUTH: Screen[] = ["bienvenida", "cuenta", "plataformas"];
 const NAV: [Screen, string][] = [["inicio", "Inicio"], ["buscar", "Buscar"], ["quevemos", "¿Qué vemos?"], ["radar", "Radar"], ["listas", "Listas"], ["calendario", "Estrenos"]];
@@ -302,13 +304,38 @@ function DeskFicha() {
 function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="d-auth">
-      <div className="d-auth-text">
-        <Logo size={64} />
-        <h1>Que no se te escape ni un estreno<span style={{ color: "var(--fire)" }}>.</span></h1>
-        <p>Guarda lo que te da hype, te avisamos cuando llega a tus plataformas, y decidid juntos qué ver esta noche.</p>
-        <p className="muted" style={{ fontSize: 14 }}>Es la misma cuenta que en el móvil: entra con tu correo y lo tendrás todo.</p>
+      <div className="d-auth-art">
+        <PosterWall cols={5} />
+        <div className="d-auth-shade" aria-hidden />
+        <div className="d-auth-text">
+          <BigH size={120} />
+          <h1>Lo que te da hype,<br />cuando llega.</h1>
+          <p>Guarda las series y pelis que esperas. Te avisamos el día que salen en tus plataformas.</p>
+        </div>
       </div>
-      <div className="d-auth-box app">{children}</div>
+      <div className="d-auth-side">
+        <div className="d-auth-box app">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Al abrir HYPE en el ordenador: la H se enciende y aparece tu Inicio. Un clic la salta. */
+function Intro() {
+  const [on, setOn] = useState(() => { try { return !sessionStorage.getItem("hype:intro"); } catch { return false; } });
+  const [row, setRow] = useState<string[]>([]);
+  useEffect(() => {
+    if (!on) return;
+    try { sessionStorage.setItem("hype:intro", "1"); } catch { /* sin almacenamiento */ }
+    trending("all").then(r => setRow(r.filter(m => m.backdrop).slice(0, 7).map(m => IMG(m.backdrop, "w342") ?? ""))).catch(() => {});
+    const t = setTimeout(() => setOn(false), 1800);
+    return () => clearTimeout(t);
+  }, [on]);
+  if (!on) return null;
+  return (
+    <div className="intro" onClick={() => setOn(false)} role="presentation">
+      <BigH size={150} />
+      <div className="intro-row" aria-hidden>{row.map((src, i) => <span key={i} style={{ backgroundImage: `url(${src})`, animationDelay: `${0.1 + i * 0.05}s` }} />)}</div>
     </div>
   );
 }
@@ -351,13 +378,16 @@ export function DesktopApp() {
   if (!authReady) return <div className="d-splash"><Logo size={56} /></div>;
   const needsAuth = (AUTH.includes(screen) && !(screen === "plataformas" && onboarded)) || (isCloud && !user) || !onboarded;
   if (needsAuth) {
-    const Auth = SCREENS[AUTH.includes(screen) ? screen : "bienvenida"];
-    return <AuthShell><Auth /><Banner framed={false} /></AuthShell>;
+    const name = AUTH.includes(screen) ? screen : "bienvenida";
+    // En el ordenador no hace falta la bienvenida: directamente entrar o crear cuenta
+    const Auth = SCREENS[name];
+    return <AuthShell>{isCloud && (name === "bienvenida" || name === "cuenta") ? <Cuenta desk /> : <Auth />}<Banner framed={false} /></AuthShell>;
   }
   // Pantallas pequeñas (editar perfil, ¿te compensa?, esta noche…): en una ventana encima de la página
   const Small = !PAGES.includes(screen) && !OVER.includes(screen) ? SCREENS[screen] : null;
   return (
     <div className="d-root">
+      <Intro />
       <TopNav base={base} />
       {base === "inicio" ? <DeskInicio /> : base === "quevemos" ? <DeskQueVemos /> : base === "buscar" ? <DeskBuscar /> : base === "radar" ? <DeskRadar />
         : base === "listas" ? <DeskListas /> : base === "lista" ? <DeskLista /> : base === "calendario" ? <DeskEstrenos /> : <DeskTu />}

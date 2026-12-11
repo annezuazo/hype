@@ -120,7 +120,15 @@ export function demoResponse(path: string, params: Record<string, string | numbe
       .filter(f => !genres.length || f.genres.some(g => genres.includes(g)))
       .filter(f => !maxRt || !f.runtime || f.runtime <= maxRt)
       .filter(f => !provs.length || streamOf(f).some(k => provs.includes(P[k].provider_id)));
-    return { results: Number(params.page ?? 1) > 1 ? [] : out.map(raw) };
+    if (Number(params.page ?? 1) > 1) return { results: [] };
+    // Próximos estrenos: fechas repartidas dentro del mes que se pide
+    const dk = m[1] === "movie" ? "release_date" : "first_air_date";
+    const gte = params[`${dk}.gte`] as string | undefined, lte = params[`${dk}.lte`] as string | undefined;
+    if (gte && lte) {
+      const a = Date.parse(gte + "T12:00:00Z"), b = Date.parse(lte + "T12:00:00Z");
+      return { results: out.map((f, i) => ({ ...raw(f), [dk]: new Date(Math.min(b, a + ((i * 5 + (m![1] === "movie" ? 2 : 0)) % 28) * 864e5)).toISOString().slice(0, 10) })) };
+    }
+    return { results: out.map(raw) };
   }
   return { results: [] };
 }

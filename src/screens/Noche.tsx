@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { IMG, discover, logoFor, providerLink, whereToWatch } from "../api";
+import { IMG, discover, providerLink, whereToWatch } from "../api";
 import { useHype } from "../store";
 import type { MediaType, Provider } from "../types";
 import { shuffle } from "../util";
 import { Header, I, Poster, ProviderBadge } from "../components/ui";
-import { useFriends, type Person } from "../components/People";
+import { SearchBox, Sheet, useFriends, type Person } from "../components/People";
+import { FilterList, FiltersButton, discoverFilters, filterSections, type FilterSection } from "../components/Filters";
+import { NO_FILTERS, type Filters } from "../lib/filters";
 import { Avatar } from "./Social";
 
 type Item = { id: number; type: MediaType; title: string; year?: string; poster?: string | null; backdrop?: string | null; overview?: string; rating?: number; genres?: number[]; minutes?: number };
@@ -31,9 +33,16 @@ export function NocheEntrada() {
 }
 
 /** Crea la noche: baraja 20 ideas de las plataformas que tenéis todos */
-async function createNight(cloud: NonNullable<ReturnType<typeof useHype>["cloud"]>, me: string, members: string[], kind: "any" | MediaType, providers: number[], page = 1) {
+// Los filtros de la última noche (para «Otra ronda»)
+let lastNightF: Filters = NO_FILTERS;
+async function createNight(cloud: NonNullable<ReturnType<typeof useHype>["cloud"]>, me: string, members: string[], kind: "any" | MediaType, providers: number[], page = 1, f: Filters = lastNightF) {
+  lastNightF = f;
   const types: MediaType[] = kind === "any" ? ["tv", "movie"] : [kind];
-  const lists = await Promise.all(types.map(t => discover({ type: t, providers: providers.length ? providers : undefined, page: page + Math.floor(Math.random() * 2) })));
+  const lists = await Promise.all(types.map(t => {
+    const df = discoverFilters(f, t);
+    if (df.noMatch) return Promise.resolve([]);
+    return discover({ type: t, providers: providers.length ? providers : undefined, page: page + Math.floor(Math.random() * 2), genres: df.genres, yearFrom: df.yearFrom, yearTo: df.yearTo, minRating: df.minRating, maxRuntime: df.maxRuntime });
+  }));
   const per = Math.ceil(20 / types.length);
   const items: Item[] = shuffle(lists.flatMap(l => l.slice(0, per))).slice(0, 20).map(m => ({
     id: m.id, type: m.type, title: m.title, year: m.year, poster: m.poster ?? null, backdrop: m.backdrop ?? null, overview: m.overview?.slice(0, 300), rating: m.rating, genres: m.genreIds ?? [], minutes: m.type === "movie" ? 110 : 360,
@@ -53,13 +62,17 @@ export function NocheCrear() {
   const friends = useFriends();
   const [groups, setGroups] = useState<{ id: string; name: string; members: string[] }[] | null>(null);
   const [sel, setSel] = useState<string[]>(() => { try { const v = JSON.parse(sessionStorage.getItem("hype:noche-sel") || "[]"); sessionStorage.removeItem("hype:noche-sel"); return Array.isArray(v) ? v : []; } catch { return []; } });
-  const [kind, setKind] = useState<"any" | MediaType>("any");
+  const [f, setF] = useState<Filters>(NO_FILTERS);
+  const [anywhere, setAnywhere] = useState(false);
+  const [q, setQ] = useState("");
+  const [showF, setShowF] = useState(false);
   const [common, setCommon] = useState<number[] | null>(null);
   const [save, setSave] = useState(false);
   const [gname, setGname] = useState("");
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
   const [editG, setEditG] = useState(false);
+  const kind: "any" | MediaType = f.type === "all" ? "any" : f.type;
   const delGroup = async (id: string, name: string) => {
     if (!cloud || !confirm(`¿Borrar el grupo «${name}»? La gente sigue siendo tu amiga; solo se borra el grupo.`)) return;
     setGroups(gs => (gs ?? []).filter(g => g.id !== id));
@@ -77,26 +90,62 @@ export function NocheCrear() {
     return () => clearTimeout(t);
   }, [cloud, user, sel]);
 
-  if (!cloud || !user) return <div className="screen"><Header back title="Esta noche" /><div className="pad muted" style={{ padding: 30, textAlign: "center" }}>Necesitas una cuenta para hacerlo en grupo.</div></div>;
-  const P = new Map((friends ?? []).map(f => [f.id, f]));
+  if (!cloud || !user) return <div className="screen"><Header back title="En grupo" /><div className="pad muted" style={{ padding: 30, textAlign: "center" }}>Necesitas una cuenta para hacerlo en grupo.</div></div>;
+  const P = new Map((friends ?? []).map(fr => [fr.id, fr]));
   const toggle = (id: string) => setSel(s => (s.includes(id) ? s.filter(x => x !== id) : [...s, id]));
+  const providers = anywhere ? [] : common ?? [];
   const start = async () => {
     if (!sel.length || busy) return;
     setBusy(true);
     if (save && gname.trim()) await cloud.from("friend_groups").insert({ name: gname.trim().slice(0, 30), members: sel });
-    const r = await createNight(cloud, user.id, sel, kind, common ?? []);
+    const r = await createNight(cloud, user.id, sel, kind, providers, 1, f);
     setBusy(false);
     if (!r.id) { notify({ title: "No se ha podido crear", text: MISSING }); return; }
     setNightId(r.id); go("noche");
   };
   const names = sel.map(id => P.get(id)?.name ?? "alguien");
+  const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const shown = (friends ?? []).filter(fr => !q.trim() || norm(fr.name).includes(norm(q.trim())));
+
+  const where: FilterSection = {
+    key: "donde", title: "Dónde verlo", active: anywhere, value: anywhere ? "Donde sea" : "Las que tenéis todos",
+    body: (
+      <div role="radiogroup" aria-label="Dónde verlo" style={{ paddingBottom: 8 }}>
+        {([[false, "Las que tenéis todos"], [true, "Donde sea"]] as const).map(([v, l]) => (
+          <button key={l} className="tap" role="radio" aria-checked={anywhere === v} onClick={() => setAnywhere(v)}
+            style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", minHeight: 46, color: "var(--ink)", font: `${anywhere === v ? 800 : 600} 14.5px var(--sans)`, textAlign: "left" }}>
+            {l}<span aria-hidden style={{ width: 22, height: 22, borderRadius: "50%", display: "grid", placeItems: "center", border: anywhere === v ? 0 : "2px solid rgba(255,243,236,.22)", background: anywhere === v ? "var(--flash)" : "transparent", color: "var(--on-flash)", font: "900 12px var(--sans)" }}>{anywhere === v ? "✓" : ""}</span>
+          </button>
+        ))}
+        {!anywhere && <p className="muted" style={{ fontSize: 12.5, margin: "6px 0 4px" }}>
+          {!sel.length ? "Elige con quién y miramos qué plataformas tenéis en común." : common === null ? "Mirando cuáles tenéis…" : common.length ? `En común: ${common.map(id => platformNames[id] ?? "").filter(Boolean).join(", ")}.` : "No tenéis ninguna en común: buscaremos en todas."}
+        </p>}
+      </div>
+    ),
+  };
+  const secs = filterSections(f, setF, { typeLabels: ["Series y pelis", "Solo series", "Solo pelis"] });
+  const allSecs = [secs[0], where, ...secs.slice(1)];
+  const activeChips = allSecs.filter(x => x.active);
+  const nF = activeChips.length;
 
   return (
     <div className="screen">
-      <Header back title="Esta noche" />
-      <div className="scroll pad" style={{ paddingBottom: 14 }}>
+      <Header back title="En grupo" />
+      <div className="pad" style={{ flexShrink: 0, display: "flex", gap: 8 }}>
+        <div style={{ flex: 1, minWidth: 0 }}><SearchBox value={q} onChange={setQ} placeholder="Busca a tus amigos" /></div>
+        <FiltersButton n={nF} onClick={() => setShowF(true)} />
+      </div>
+      {nF > 0 && (
+        <div className="hrow chips-row" style={{ gap: 6, flexShrink: 0, paddingTop: 10 }}>
+          {activeChips.map(c => (
+            <button key={c.key} className="tap chip" onClick={() => setShowF(true)} style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0, padding: "7px 12px", fontSize: 12.5 }}>{c.value}</button>
+          ))}
+          <button className="tap" onClick={() => { setF(NO_FILTERS); setAnywhere(false); }} style={{ flexShrink: 0, padding: "7px 10px", font: "800 12.5px var(--sans)", color: "var(--fire-2)" }}>Quitar</button>
+        </div>
+      )}
+      <div className="scroll pad" style={{ paddingTop: 16, paddingBottom: 14 }}>
         {missing && <p className="muted" style={{ fontSize: 13.5, margin: "0 0 14px" }}>{MISSING}</p>}
-        {!!groups?.length && (
+        {!!groups?.length && !q.trim() && (
           <>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
               <span className="label">Tus grupos</span>
@@ -117,49 +166,52 @@ export function NocheCrear() {
             </div>
           </>
         )}
-        <div className="label" style={{ marginBottom: 4 }}>¿Con quién?</div>
+        <div className="label" style={{ marginBottom: 2 }}>Tus amigos</div>
         {friends === null ? <div className="skel" style={{ height: 160 }} /> : !friends.length ? (
           <div className="muted" style={{ fontSize: 14, lineHeight: 1.5, padding: "10px 0" }}>Aún no sigues a nadie. <button className="tap" onClick={() => go("amigos")} style={{ color: "var(--fire-2)", font: "800 14px var(--sans)" }}>Busca a tus amigos</button></div>
-        ) : friends.map((f: Person) => {
-          const on = sel.includes(f.id);
+        ) : !shown.length ? (
+          <div className="muted" style={{ fontSize: 14, lineHeight: 1.5, padding: "10px 0" }}>No sigues a nadie que se llame «{q.trim()}». <button className="tap" onClick={() => go("amigos")} style={{ color: "var(--fire-2)", font: "800 14px var(--sans)" }}>Búscale en Amigos</button></div>
+        ) : shown.map((fr: Person) => {
+          const on = sel.includes(fr.id);
           return (
-            <button key={f.id} className="tap" onClick={() => toggle(f.id)} aria-pressed={on} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 56, borderBottom: "1px solid var(--line)", color: "var(--ink)", textAlign: "left" }}>
-              <Avatar name={f.name} hue={f.hue} src={f.avatar} size={38} />
-              <span style={{ flex: 1, font: "800 14.5px var(--sans)" }}>{f.name}</span>
+            <button key={fr.id} className="tap" onClick={() => toggle(fr.id)} aria-pressed={on} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 58, borderBottom: "1px solid var(--line)", color: "var(--ink)", textAlign: "left" }}>
+              <Avatar name={fr.name} hue={fr.hue} src={fr.avatar} size={40} />
+              <span style={{ flex: 1, font: "800 15px var(--sans)" }}>{fr.name}</span>
               <span aria-hidden style={{ width: 26, height: 26, borderRadius: "50%", display: "grid", placeItems: "center", background: on ? "var(--flash)" : "transparent", border: on ? 0 : "2px solid var(--line)", color: "var(--on-flash)", font: "900 13px var(--sans)" }}>{on ? "✓" : ""}</span>
             </button>
           );
         })}
 
         {sel.length > 0 && (
-          <>
-            <div style={{ display: "grid", gap: 10, marginTop: 16, padding: "14px 16px", borderRadius: 18, background: "var(--card)", border: "1px solid var(--line)" }}>
-              <button className="tap" role="switch" aria-checked={save} onClick={() => setSave(v => !v)} style={{ display: "flex", alignItems: "center", gap: 12, color: "var(--ink)", textAlign: "left" }}>
-                <span style={{ flex: 1 }}><span style={{ display: "block", font: "800 14px var(--sans)" }}>Guardar como grupo</span><span className="muted" style={{ display: "block", fontSize: 12, marginTop: 2 }}>Para la próxima, con un toque</span></span>
-                <span style={{ width: 44, height: 26, borderRadius: 13, padding: 3, boxSizing: "border-box", background: save ? "var(--flame-deep)" : "var(--raised)", transition: "background .2s" }}><span style={{ display: "block", width: 20, height: 20, borderRadius: 10, background: "#fff", transform: `translateX(${save ? 18 : 0}px)`, transition: "transform .2s" }} /></span>
-              </button>
-              {save && <input value={gname} onChange={e => setGname(e.target.value)} maxLength={30} placeholder="Ej.: Familia, Con Jon…" aria-label="Nombre del grupo" style={{ padding: "11px 13px", borderRadius: 12, background: "var(--bg)", border: "1px solid var(--line)", color: "var(--ink)", fontSize: 16, outline: "none" }} />}
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 10, padding: "14px 16px", borderRadius: 18, background: "var(--card)", border: "1px solid var(--line)" }}>
-              <span style={{ flex: 1 }}>
-                <span style={{ display: "block", font: "800 14px var(--sans)" }}>Salen de vuestras plataformas</span>
-                <span className="muted" style={{ display: "block", fontSize: 12, marginTop: 2 }}>
-                  {common === null ? "Mirando cuáles tenéis…" : common.length ? `Las que tenéis ${sel.length === 1 ? "los dos" : `los ${sel.length + 1}`}` : "No tenéis ninguna en común: buscaremos en todas"}
-                </span>
-              </span>
-              <span style={{ display: "flex", gap: 6 }}>{(common ?? []).slice(0, 4).map(id => <ProviderBadge key={id} p={{ id, name: platformNames[id] ?? "", logo: logoFor(id) }} size={30} />)}</span>
-            </div>
-          </>
+          <div style={{ display: "grid", gap: 10, marginTop: 16, padding: "14px 16px", borderRadius: 18, background: "var(--card)", border: "1px solid var(--line)" }}>
+            <button className="tap" role="switch" aria-checked={save} onClick={() => setSave(v => !v)} style={{ display: "flex", alignItems: "center", gap: 12, color: "var(--ink)", textAlign: "left" }}>
+              <span style={{ flex: 1 }}><span style={{ display: "block", font: "800 14px var(--sans)" }}>Guardar como grupo</span><span className="muted" style={{ display: "block", fontSize: 12, marginTop: 2 }}>Para la próxima, con un toque</span></span>
+              <span style={{ width: 44, height: 26, borderRadius: 13, padding: 3, boxSizing: "border-box", background: save ? "var(--flame-deep)" : "var(--raised)", transition: "background .2s" }}><span style={{ display: "block", width: 20, height: 20, borderRadius: 10, background: "#fff", transform: `translateX(${save ? 18 : 0}px)`, transition: "transform .2s" }} /></span>
+            </button>
+            {save && <input value={gname} onChange={e => setGname(e.target.value)} maxLength={30} placeholder="Ej.: Familia, Con Jon…" aria-label="Nombre del grupo" style={{ padding: "11px 13px", borderRadius: 12, background: "var(--bg)", border: "1px solid var(--line)", color: "var(--ink)", fontSize: 16, outline: "none" }} />}
+          </div>
         )}
-        <div role="group" aria-label="Qué buscamos" style={{ display: "flex", gap: 8, marginTop: 14 }}>
-          {([["any", "Series y pelis"], ["movie", "Solo pelis"], ["tv", "Solo series"]] as const).map(([k, l]) => <button key={k} className={`tap chip${kind === k ? " on" : ""}`} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}
-        </div>
       </div>
       <div style={{ padding: "10px 20px 14px", flexShrink: 0 }}>
-        <button className="tap btn primary" onClick={start} disabled={!sel.length || busy} style={{ minHeight: 56, opacity: sel.length ? 1 : 0.5 }}>
-          {busy ? "Preparando las cartas…" : sel.length ? `Empezar · avisar a ${names.length > 2 ? `${names.length} amigos` : names.join(" y ")}` : "Elige con quién"}
-        </button>
+        {sel.length ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px 8px 8px 14px", borderRadius: 999, background: "var(--card)", border: "1px solid var(--line)" }}>
+            <span style={{ display: "flex", flexShrink: 0 }}>{sel.slice(0, 3).map((id, i) => <span key={id} style={{ marginLeft: i ? -8 : 0, borderRadius: "50%", boxShadow: "0 0 0 2px var(--card)" }}><Avatar name={P.get(id)?.name ?? "?"} hue={P.get(id)?.hue ?? 20} src={P.get(id)?.avatar} size={30} /></span>)}</span>
+            <span style={{ flex: 1, minWidth: 0, font: "800 13.5px var(--sans)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{names.length > 2 ? `${names[0]} y ${names.length - 1} más` : names.join(" y ")}</span>
+            <button className="tap btn primary" onClick={start} disabled={busy} style={{ width: "auto", minHeight: 46, padding: "0 22px", borderRadius: 999, flexShrink: 0 }}>{busy ? "Preparando…" : "Empezar"}</button>
+          </div>
+        ) : (
+          <button className="tap btn primary" disabled style={{ minHeight: 56, opacity: 0.5 }}>Elige con quién</button>
+        )}
       </div>
+      {showF && (
+        <Sheet title="Filtros" onClose={() => setShowF(false)} footer={
+          <div style={{ display: "flex", gap: 10 }}>
+            <button className="tap btn ghost" onClick={() => { setF(NO_FILTERS); setAnywhere(false); }} style={{ flex: 1 }}>Borrar todo</button>
+            <button className="tap btn primary" onClick={() => setShowF(false)} style={{ flex: 1.4 }}>Listo</button>
+          </div>}>
+          <FilterList sections={allSecs} />
+        </Sheet>
+      )}
     </div>
   );
 }

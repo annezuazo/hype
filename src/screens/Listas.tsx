@@ -1,10 +1,49 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { whereToWatch } from "../api";
 import { useHype } from "../store";
 import type { Media, Provider } from "../types";
 import { Header, I, Poster, ProviderBadge } from "../components/ui";
 import { Avatar, Circle } from "./Social";
 import { PeoplePicker } from "../components/People";
+
+/** Fila que se desliza a la izquierda para dejar ver «Borrar» (o «Salir»). Deslizar del todo la borra. */
+function SwipeRow({ label, onDelete, children }: { label: string; onDelete: () => void; children: React.ReactNode }) {
+  const [dx, setDx] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [gone, setGone] = useState(false);
+  const st = useRef<{ x: number; y: number; base: number; horiz: boolean | null } | null>(null);
+  const moved = useRef(false);
+  const W = 96;
+  const finish = () => {
+    if (!st.current) return;
+    const d = dx; st.current = null;
+    if (d < -220) { setGone(true); setDx(-600); setTimeout(onDelete, 200); return; }
+    const o = d < -W / 2; setOpen(o); setDx(o ? -W : 0);
+  };
+  return (
+    <div style={{ position: "relative", borderRadius: 20, overflow: "hidden", transition: gone ? "opacity .2s" : undefined, opacity: gone ? 0 : 1 }}>
+      <button className="tap" onClick={() => { setGone(true); setDx(-600); setTimeout(onDelete, 200); }} aria-label={label} tabIndex={open ? 0 : -1}
+        style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: Math.max(W, -dx), display: "grid", placeItems: "center", background: "#e11d48", color: "#fff", font: "800 12px var(--sans)" }}>
+        <span style={{ display: "grid", justifyItems: "center", gap: 4 }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 7h16M10 7V4.5h4V7M6.5 7l1 13h9l1-13" /></svg>{label}
+        </span>
+      </button>
+      <div
+        onPointerDown={e => { st.current = { x: e.clientX, y: e.clientY, base: open ? -W : 0, horiz: null }; moved.current = false; }}
+        onPointerMove={e => {
+          const s0 = st.current; if (!s0) return;
+          const mx = e.clientX - s0.x, my = e.clientY - s0.y;
+          if (s0.horiz === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) { s0.horiz = Math.abs(mx) > Math.abs(my); if (s0.horiz) (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }
+          if (s0.horiz) { moved.current = true; setDx(Math.min(0, s0.base + mx)); }
+        }}
+        onPointerUp={finish} onPointerCancel={finish}
+        onClickCapture={e => { if (moved.current || open) { e.stopPropagation(); e.preventDefault(); if (open && !moved.current) { setOpen(false); setDx(0); } moved.current = false; } }}
+        style={{ position: "relative", transform: `translateX(${dx}px)`, transition: st.current ? "none" : "transform .22s", touchAction: "pan-y" }}>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 type ListRow = { id: string; owner: string; name: string; created_at: string; list_members: { user_id: string }[]; list_items: { poster: string | null; watched: boolean; tmdb_id: number; media_type: string }[] };
 type Item = { id: number; list_id: string; tmdb_id: number; media_type: "movie" | "tv"; title: string; year: string | null; poster: string | null; added_by: string | null; added_at: string; watched: boolean };
@@ -76,6 +115,27 @@ export function Listas() {
     setListId(data.id); go("lista");
   };
 
+  // Borrar con «Deshacer»: se quita ya de la pantalla y se borra de verdad a los 5 s
+  const [undo, setUndo] = useState<{ l: ListRow; t: number } | null>(null);
+  const pendingDel = useRef<{ l: ListRow; t: number } | null>(null);
+  const reallyDelete = useCallback(async (l: ListRow) => {
+    if (!cloud || !user) return;
+    const { error: de } = l.owner === user.id ? await cloud.from("lists").delete().eq("id", l.id) : await cloud.from("list_members").delete().eq("list_id", l.id).eq("user_id", user.id);
+    if (de) { notify({ title: "No se ha podido borrar", text: "Prueba otra vez." }); load(); }
+  }, [cloud, user, notify, load]);
+  useEffect(() => () => { const p = pendingDel.current; if (p) { clearTimeout(p.t); reallyDelete(p.l); } }, [reallyDelete]);
+  const drop = (l: ListRow) => {
+    const prev = pendingDel.current; if (prev) { clearTimeout(prev.t); reallyDelete(prev.l); }
+    setLists(ls => (ls ?? []).filter(x => x.id !== l.id));
+    const t = window.setTimeout(() => { pendingDel.current = null; setUndo(null); reallyDelete(l); }, 5000);
+    pendingDel.current = { l, t }; setUndo({ l, t });
+  };
+  const restore = () => {
+    const p = pendingDel.current; if (!p) return;
+    clearTimeout(p.t); pendingDel.current = null; setUndo(null);
+    setLists(ls => [p.l, ...(ls ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+  };
+
   if (!cloud || !user) return <div className="screen"><Header back title="Tus listas" /><NoAccount /></div>;
 
   return (
@@ -101,9 +161,11 @@ export function Listas() {
             <div style={{ display: "grid", gap: 10 }}>
               {lists.map(l => {
                 const pending = l.list_items.filter(i => !i.watched);
+                const mine = l.owner === user.id;
                 return (
-                  <button key={l.id} className="tap" onClick={() => { setListId(l.id); go("lista"); }}
-                    style={{ display: "flex", alignItems: "center", gap: 14, padding: 14, borderRadius: 20, background: "var(--card)", border: "1px solid var(--line)", color: "var(--ink)", textAlign: "left" }}>
+                  <SwipeRow key={l.id} label={mine ? "Borrar" : "Salir"} onDelete={() => drop(l)}>
+                  <button className="tap" onClick={() => { setListId(l.id); go("lista"); }}
+                    style={{ display: "flex", alignItems: "center", gap: 14, width: "100%", padding: 14, borderRadius: 20, background: "var(--card)", border: "1px solid var(--line)", color: "var(--ink)", textAlign: "left" }}>
                     <span style={{ position: "relative", width: 64, height: 72, flexShrink: 0 }}>
                       {[2, 1, 0].map(k => {
                         const it = l.list_items[k];
@@ -119,12 +181,19 @@ export function Listas() {
                     </span>
                     <span style={{ width: 16, height: 16, display: "grid", color: "var(--low)", transform: "rotate(180deg)" }}>{I.back}</span>
                   </button>
+                  </SwipeRow>
                 );
               })}
             </div>
           )}
-        <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.5, textAlign: "center", margin: "20px 0 0" }}>Desde cualquier ficha: «+ Añadir a una lista».</p>
+        <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.5, textAlign: "center", margin: "20px 0 0" }}>Desde cualquier ficha: «+ Añadir a una lista».{lists?.length ? <><br />Desliza una lista a la izquierda para borrarla.</> : null}</p>
       </div>
+      {undo && (
+        <div role="status" className="card-in" style={{ position: "absolute", left: 16, right: 16, bottom: 16, zIndex: 30, display: "flex", alignItems: "center", gap: 12, padding: "10px 10px 10px 16px", borderRadius: 999, background: "var(--ink)", color: "var(--bg)", boxShadow: "0 14px 30px rgba(0,0,0,.45)" }}>
+          <span style={{ flex: 1, minWidth: 0, font: "800 13.5px var(--sans)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{undo.l.owner === user.id ? "Lista borrada" : "Has salido de la lista"}: «{undo.l.name}»</span>
+          <button className="tap" onClick={restore} style={{ flexShrink: 0, padding: "9px 14px", borderRadius: 999, background: "var(--bg)", color: "var(--ink)", font: "800 12.5px var(--sans)" }}>Deshacer</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -206,12 +275,7 @@ export function Lista() {
 
   return (
     <div className="screen">
-      <Header back title={list.name} right={
-        <button className="tap" onClick={() => { if (window.confirm(mine ? `¿Borrar «${list.name}»? Se borrará para todos los que están en ella.` : `¿Salir de «${list.name}»?`)) leave(true); }} aria-label={mine ? "Borrar la lista" : "Salir de la lista"} title={mine ? "Borrar la lista" : "Salir de la lista"}
-          style={{ width: 40, height: 40, display: "grid", placeItems: "center", color: "#ff8a98" }}>
-          <span style={{ width: 20, height: 20, display: "grid" }}>{I.close}</span>
-        </button>
-      } />
+      <Header back title={list.name} />
       <div className="scroll" style={{ padding: "0 20px 24px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ display: "flex" }}>

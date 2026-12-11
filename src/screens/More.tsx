@@ -3,10 +3,12 @@ import { IMG, discover, trending, whereToWatch } from "../api";
 import { keyOf, useHype } from "../store";
 import type { Media, MediaType, Provider } from "../types";
 import { shuffle } from "../util";
-import { CATEGORIES, catByKey, catFor, catGenres } from "../genres";
+import { catByKey, catGenres } from "../genres";
+import { NO_FILTERS, RUNTIMES, YEARS, type Filters } from "../lib/filters";
+import { FilterList, discoverFilters, filterSections, platformsSection } from "../components/Filters";
 import { DemoNote, Header, I, Poster, ProviderBadge } from "../components/ui";
 import { radarStatus } from "./Home";
-import { useFriends } from "../components/People";
+import { Sheet, useFriends } from "../components/People";
 import { Avatar } from "./Social";
 
 // ─── ¿Qué vemos? ────────────────────────────────────────────────────────────
@@ -21,16 +23,6 @@ const MOODS: { key: string; label: string; color: string; icon: string; movie: n
 ];
 type Kind = MediaType | "any";
 
-function Step({ n, title, hint }: { n: number; title: string; hint?: string }) {
-  return (
-    <div style={{ display: "flex", alignItems: "baseline", gap: 10, margin: "24px 0 12px" }}>
-      <span aria-hidden style={{ width: 22, height: 22, borderRadius: "50%", background: "var(--raised)", color: "var(--fire-2)", display: "grid", placeItems: "center", font: "900 11px var(--display)", alignSelf: "center" }}>{n}</span>
-      <h2 className="h2" style={{ fontSize: 17 }}>{title}</h2>
-      {hint && <span className="muted" style={{ marginLeft: "auto", font: "700 12px var(--sans)" }}>{hint}</span>}
-    </div>
-  );
-}
-
 export function QueVemos() {
   const { myPlatforms, platformNames, open, inRadar, addToRadar, go, cloud, user } = useHype();
   const [solo, setSolo] = useState(false);
@@ -41,7 +33,10 @@ export function QueVemos() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [kind, setKind] = useState<Kind>("tv");
   const [mood, setMood] = useState<string | null>(null);
-  const [cats, setCats] = useState<string[]>([]);
+  const [f, setF] = useState<Filters>({ ...NO_FILTERS, type: "tv" });
+  const cats = f.cats;
+  const setCats = (c: string[]) => setF({ ...f, cats: c });
+  const [afinar, setAfinar] = useState(false);
   const [plats, setPlats] = useState<number[]>(myPlatforms);
   const [ideas, setIdeas] = useState<Media[] | null>(null);
   const [i, setI] = useState(0);
@@ -52,16 +47,15 @@ export function QueVemos() {
   const [fly, setFly] = useState<0 | 1 | -1>(0);
   const startX = useRef<number | null>(null);
 
-  const catList = kind === "any" ? CATEGORIES : catFor(kind);
-  const ask = async (over?: { mood?: string | null; cats?: string[]; plats?: number[] }) => {
-    const md = over && "mood" in over ? over.mood : mood, cs = over?.cats ?? cats, ps = over?.plats ?? plats;
+  const ask = async (over?: { mood?: string | null; cats?: string[]; plats?: number[]; f?: Filters }) => {
+    const md = over && "mood" in over ? over.mood : mood, ff = over?.f ?? { ...f, cats: over?.cats ?? cats }, ps = over?.plats ?? plats;
     setLoading(true);
     const t: MediaType = kind === "any" ? (Math.random() < 0.5 ? "tv" : "movie") : kind;
     setType(t);
     const m = MOODS.find(x => x.key === md);
-    const fromCats = cs.flatMap(k => { const c = catByKey(k); return c ? catGenres(c, t) ?? [] : []; });
-    const genres = fromCats.length ? [...new Set(fromCats)] : m ? m[t] : undefined;
-    const base = { type: t, genres, providers: ps.length ? ps : undefined };
+    const df = discoverFilters(ff, t);
+    const genres = df.genres ?? (m ? m[t] : undefined);
+    const base = { type: t, genres, providers: ps.length ? ps : undefined, yearFrom: df.yearFrom, yearTo: df.yearTo, minRating: df.minRating, maxRuntime: df.maxRuntime };
     try {
       let res = await discover({ ...base, page: 1 + Math.floor(Math.random() * 3) });
       if (res.length < 5) res = await discover({ ...base, page: 1 });
@@ -93,6 +87,9 @@ export function QueVemos() {
       { label: type === "tv" ? "Serie" : "Peli", remove: () => {} },
       ...(mood ? [{ label: MOODS.find(m => m.key === mood)!.label, remove: () => { setMood(null); ask({ mood: null }); } }] : []),
       ...cats.map(k => ({ label: catByKey(k)?.es ?? k, remove: () => { const c = cats.filter(x => x !== k); setCats(c); ask({ cats: c }); } })),
+      ...(f.years ? [{ label: YEARS.find(y => y.key === f.years)?.label ?? "", remove: () => { const nf = { ...f, years: null }; setF(nf); ask({ f: nf }); } }] : []),
+      ...(f.minRating ? [{ label: `★ ${f.minRating}+`, remove: () => { const nf = { ...f, minRating: 0 }; setF(nf); ask({ f: nf }); } }] : []),
+      ...(f.maxRuntime && type === "movie" ? [{ label: RUNTIMES.find(r => r.v === f.maxRuntime)?.label ?? "", remove: () => { const nf = { ...f, maxRuntime: 0 }; setF(nf); ask({ f: nf }); } }] : []),
       ...(plats.length && plats.length < myPlatforms.length ? [{ label: plats.map(p => platformNames[p] ?? "").filter(Boolean).slice(0, 2).join(" · "), remove: () => { setPlats(myPlatforms); ask({ plats: myPlatforms }); } }] : []),
     ];
     const end = () => {
@@ -201,70 +198,70 @@ export function QueVemos() {
     );
   }
 
-  // ─── Filtros: una sola pantalla ───────────────────────────────────────────
+  // ─── Solo yo: tipo, humor y «Afinar más» ──────────────────────────────────
+  const secs = [platformsSection(myPlatforms, platformNames, plats, setPlats), ...filterSections(f, setF, { hideType: true })];
+  const resumen = secs.filter(x => x.active).map(x => x.value).join(" · ");
+  const nAfinar = secs.filter(x => x.active).length;
   return (
     <div className="screen">
-      <header style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 20px 14px", flexShrink: 0 }}>
+      <header style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 20px 10px", flexShrink: 0 }}>
         <button className="tap icon-btn" onClick={() => setSolo(false)} aria-label="Volver a elegir con quién lo ves" style={{ border: 0, marginLeft: -10 }}>{I.back}</button>
-        <h1 className="h1" style={{ flex: 1 }}>¿Qué vemos hoy?</h1>
+        <h1 className="h1" style={{ flex: 1 }}>Solo yo</h1>
       </header>
       <DemoNote />
       <div className="scroll pad" style={{ paddingBottom: 14 }}>
-        <div role="group" aria-label="Qué quieres ver" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", padding: 4, borderRadius: 999, background: "var(--card)", border: "1px solid var(--line)" }}>
-          {([["tv", "Una serie"], ["movie", "Una peli"], ["any", "Sorpréndeme"]] as [Kind, string][]).map(([k, l]) => (
-            <button key={k} className="tap" aria-pressed={kind === k} onClick={() => { setKind(k); if (k !== "any") setCats(cs => cs.filter(c => { const x = catByKey(c); return x && catGenres(x, k); })); }}
-              style={{ minHeight: 42, borderRadius: 999, background: kind === k ? "var(--ink)" : "transparent", color: kind === k ? "var(--bg)" : "var(--ink)", font: "800 13.5px var(--sans)", textAlign: "center", transition: "background .2s" }}>{l}</button>
+        <div role="tablist" aria-label="Qué quieres ver" style={{ display: "flex", gap: 22, borderBottom: "1px solid var(--line)" }}>
+          {([["tv", "Una serie"], ["movie", "Una peli"], ["any", "Me da igual"]] as [Kind, string][]).map(([k, l]) => (
+            <button key={k} role="tab" className="tap" aria-selected={kind === k} onClick={() => { setKind(k); setF(x => ({ ...x, type: k === "any" ? "all" : k, maxRuntime: k === "tv" ? 0 : x.maxRuntime, cats: k === "any" ? x.cats : x.cats.filter(c => { const cc = catByKey(c); return cc && catGenres(cc, k); }) })); }}
+              style={{ padding: "4px 0 10px", marginBottom: -1, font: "800 14.5px var(--sans)", color: kind === k ? "var(--ink)" : "var(--low)", borderBottom: kind === k ? "2px solid var(--fire)" : "2px solid transparent" }}>{l}</button>
           ))}
         </div>
 
-        <Step n={1} title="¿De qué humor estás?" />
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+        <div style={{ margin: "22px 0 18px" }}>
+          <div style={{ font: "800 22px/1.15 var(--display)", letterSpacing: "-.04em" }}>¿Cómo estás hoy?</div>
+          <div className="muted" style={{ fontSize: 13.5, marginTop: 6 }}>Elige uno y te damos ideas.</div>
+        </div>
+        <div role="group" aria-label="De qué humor estás" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", rowGap: 20 }}>
           {MOODS.map(m => {
             const on = mood === m.key;
             return (
-              <button key={m.key} className="tap" aria-pressed={on} onClick={() => setMood(on ? null : m.key)}
-                style={{ height: 88, borderRadius: 20, padding: 14, display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "flex-start", textAlign: "left", color: "var(--ink)",
-                  border: on ? "2px solid var(--ink)" : "1px solid var(--line)", background: `linear-gradient(150deg, ${m.color}${on ? "" : "55"}, #1d1411 85%)`, transition: "background .2s" }}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={m.icon} /></svg>
-                <span style={{ font: "800 14.5px var(--sans)" }}>{m.label}</span>
+              <button key={m.key} className="tap" aria-pressed={on} onClick={() => setMood(on ? null : m.key)} style={{ display: "grid", justifyItems: "center", gap: 8, color: on ? "var(--ink)" : "var(--mid)" }}>
+                <span style={{ width: 74, height: 74, borderRadius: "50%", display: "grid", placeItems: "center", color: on ? "#fff" : m.color, transition: "background .2s, box-shadow .2s",
+                  background: on ? `radial-gradient(circle at 35% 30%, ${m.color}, ${m.color}99)` : `${m.color}26`, boxShadow: on ? `0 0 0 3px var(--bg), 0 0 0 5px ${m.color}, 0 12px 30px ${m.color}66` : "none" }}>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={m.icon} /></svg>
+                </span>
+                <span style={{ font: "800 12.5px var(--sans)" }}>{m.label}</span>
               </button>
             );
           })}
         </div>
 
-        <Step n={2} title="¿Qué te apetece?" hint="Puedes elegir varias" />
-        <div className="hrow chips-row" style={{ gap: 8, margin: "0 -20px" }}>
-          {catList.map(c => {
-            const on = cats.includes(c.key);
-            return <button key={c.key} className={`tap chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => setCats(on ? cats.filter(x => x !== c.key) : [...cats, c.key])} style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{c.es}</button>;
-          })}
-        </div>
-
-        {myPlatforms.length > 0 && (
-          <>
-            <Step n={3} title="¿Dónde?" hint="Toca para quitar" />
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-              {myPlatforms.map(id => {
-                const on = plats.includes(id);
-                const name = platformNames[id] ?? "";
-                return (
-                  <button key={id} className="tap" aria-pressed={on} aria-label={name} onClick={() => setPlats(on ? plats.filter(x => x !== id) : [...plats, id])}
-                    style={{ display: "grid", justifyItems: "center", gap: 6, width: 64, color: on ? "var(--ink)" : "var(--low)" }}>
-                    <span style={{ position: "relative", borderRadius: 14, opacity: on ? 1 : 0.3, outline: on ? "2px solid var(--flash)" : "none", outlineOffset: 2 }}><ProviderBadge p={{ id, name }} size={50} /></span>
-                    <span style={{ font: "700 11px var(--sans)", maxWidth: 64, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name.replace(/ Video$|\+$/, "")}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {!plats.length && <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>Sin plataformas marcadas buscamos en todas.</p>}
-          </>
-        )}
+        <button className="tap" onClick={() => setAfinar(true)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", marginTop: 26, padding: "14px 16px", borderRadius: 18, background: "var(--card)", border: "1px solid var(--line)", color: "var(--ink)", textAlign: "left" }}>
+          <span style={{ position: "relative", width: 38, height: 38, flexShrink: 0, borderRadius: 12, background: "var(--raised)", display: "grid", placeItems: "center" }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+            {nAfinar > 0 && <span style={{ position: "absolute", top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, background: "var(--fire)", color: "#fff", font: "800 11px/18px var(--sans)", textAlign: "center" }}>{nAfinar}</span>}
+          </span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", font: "800 14px var(--sans)" }}>Afinar más</span>
+            <span className="muted" style={{ display: "block", marginTop: 3, fontSize: 12.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{resumen || "Plataformas, categorías, año, nota…"}</span>
+          </span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ color: "var(--low)" }}><path d="M9 5l7 7-7 7" /></svg>
+        </button>
       </div>
       <div style={{ padding: "10px 20px 14px", flexShrink: 0 }}>
         <button className="tap btn primary" onClick={() => ask()} disabled={loading} style={{ minHeight: 56, fontSize: 16 }}>
           <span style={{ width: 18, height: 18, display: "grid" }}>{I.dice}</span>{loading ? "Buscando…" : "Dame ideas"}
         </button>
       </div>
+      {afinar && (
+        <Sheet title="Afinar más" onClose={() => setAfinar(false)} footer={
+          <div style={{ display: "flex", gap: 10 }}>
+            <button className="tap btn ghost" onClick={() => { setF({ ...NO_FILTERS, type: kind === "any" ? "all" : kind }); setPlats(myPlatforms); }} style={{ flex: 1 }}>Borrar todo</button>
+            <button className="tap btn primary" onClick={() => setAfinar(false)} style={{ flex: 1.4 }}>Listo</button>
+          </div>}>
+          <FilterList sections={secs} />
+        </Sheet>
+      )}
     </div>
   );
 }

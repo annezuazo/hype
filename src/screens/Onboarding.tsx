@@ -2,22 +2,21 @@ import { useEffect, useState } from "react";
 import { platforms } from "../api";
 import { useHype } from "../store";
 import type { Provider } from "../types";
-import { DemoNote, Embers, I, Logo, ProviderBadge } from "../components/ui";
+import { DemoNote, I, Logo, ProviderBadge } from "../components/ui";
+import { BigH, PosterWall } from "../components/PosterWall";
 
 export function Bienvenida() {
   const { go, isCloud } = useHype();
   return (
-    <div className="screen" style={{ padding: "0 26px", overflow: "hidden" }}>
-      <Embers />
-      {/* Resplandor de hoguera desde abajo */}
-      <div aria-hidden style={{ position: "absolute", left: "-20%", right: "-20%", bottom: "-30%", height: "70%", background: "radial-gradient(closest-side, rgba(255,90,31,.32), rgba(255,61,110,.12) 55%, transparent)", pointerEvents: "none" }} />
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", textAlign: "center", position: "relative", paddingBottom: 40 }}>
-        <Logo size={78} ignite />
-        <p className="a-glow" style={{ animationDelay: "2s", font: "700 24px/1.2 var(--display)", letterSpacing: "-.03em", margin: "30px 0 0", maxWidth: 290, textWrap: "balance" }}>
-          Que no se te escape ni un estreno<span style={{ color: "var(--fire)" }}>.</span>
-        </p>
+    <div className="screen" style={{ overflow: "hidden" }}>
+      <PosterWall cols={3} />
+      <div aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(18,12,10,.35) 0%, rgba(18,12,10,.55) 40%, var(--bg) 78%)" }} />
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "flex-end", position: "relative", padding: "0 26px 8px", gap: 16 }}>
+        <span className="a-rise"><BigH size={92} /></span>
+        <h1 className="a-rise" style={{ animationDelay: ".15s", margin: 0, font: "900 36px/1.02 var(--display)", letterSpacing: "-.05em" }}>Lo que te da hype,<br />cuando llega.</h1>
+        <p className="a-rise" style={{ animationDelay: ".3s", margin: 0, fontSize: 15.5, lineHeight: 1.5, color: "rgba(255,243,236,.78)" }}>Guarda las series y pelis que esperas. Te avisamos el día que salen en tus plataformas.</p>
       </div>
-      <div className="a-glow" style={{ animationDelay: "2.5s", paddingBottom: "calc(30px + env(safe-area-inset-bottom))", position: "relative" }}>
+      <div className="a-rise" style={{ animationDelay: ".45s", padding: "18px 26px calc(30px + env(safe-area-inset-bottom))", position: "relative" }}>
         <button className="tap btn primary" onClick={() => go(isCloud ? "cuenta" : "plataformas")} style={{ padding: 19 }}>EMPEZAR</button>
         <div className="muted" style={{ textAlign: "center", font: "500 12px var(--sans)", marginTop: 12 }}>Gratis · Sin anuncios</div>
       </div>
@@ -97,9 +96,9 @@ export function Plataformas() {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** Crear cuenta o entrar (solo cuando hay cuentas reales) */
-export function Cuenta() {
+export function Cuenta({ desk = false }: { desk?: boolean } = {}) {
   const { back, signUp, signIn, resetPassword } = useHype();
-  const [mode, setMode] = useState<"signup" | "login">("signup");
+  const [mode, setMode] = useState<"signup" | "login">(desk ? "login" : "signup");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
@@ -142,10 +141,15 @@ export function Cuenta() {
   return (
     <div className="screen">
       <div className="scroll" style={{ padding: "8px 22px 24px" }}>
-        <button className="tap icon-btn" onClick={back} aria-label="Volver" style={{ border: 0, marginLeft: -10 }}>{I.back}</button>
-        <div style={{ marginTop: 18 }}><Logo size={34} /></div>
-        <h1 className="h1" style={{ fontSize: 32, marginTop: 22 }}>{signup ? "Crea tu cuenta" : "Hola de nuevo"}</h1>
-        <p className="muted" style={{ fontSize: 14, margin: "10px 0 0" }}>{signup ? "Así tu radar te sigue a cualquier móvil y podemos avisarte cuando llegue algo." : "Entra y sigue donde lo dejaste."}</p>
+        {desk ? <div style={{ marginTop: 18 }}><Logo size={30} /></div> : <button className="tap icon-btn" onClick={back} aria-label="Volver" style={{ border: 0, marginLeft: -10 }}>{I.back}</button>}
+        <div role="tablist" aria-label="Entrar o crear cuenta" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", padding: 4, marginTop: desk ? 24 : 12, borderRadius: 999, background: "var(--card)", border: "1px solid var(--line)" }}>
+          {([["login", "Entrar"], ["signup", "Crear cuenta"]] as const).map(([k, l]) => (
+            <button key={k} role="tab" aria-selected={mode === k} className="tap" onClick={() => { setMode(k); setTried(false); setError(null); setInfo(null); }}
+              style={{ minHeight: 44, borderRadius: 999, display: "grid", placeItems: "center", background: mode === k ? "var(--ink)" : "transparent", color: mode === k ? "var(--bg)" : "var(--mid)", font: "800 14px var(--sans)", transition: "background .2s" }}>{l}</button>
+          ))}
+        </div>
+        <h1 className="h1" style={{ fontSize: 30, marginTop: 24 }}>{signup ? "Crea tu cuenta" : "Hola otra vez"}</h1>
+        <p className="muted" style={{ fontSize: 14, margin: "10px 0 0" }}>{signup ? "Así tu radar te sigue a cualquier móvil y podemos avisarte cuando llegue algo." : "Tu radar te está esperando."}</p>
         <form onSubmit={submit} noValidate style={{ display: "grid", gap: 14, marginTop: 26 }}>
           {signup && (
             <label>
@@ -177,12 +181,6 @@ export function Cuenta() {
             {busy ? "Un momento…" : signup ? "CREAR CUENTA" : "ENTRAR"}
           </button>
         </form>
-        <div style={{ textAlign: "center", marginTop: 22, fontSize: 13, color: "var(--mid)" }}>
-          {signup ? "¿Ya tienes cuenta? " : "¿Aún no tienes cuenta? "}
-          <button className="tap" onClick={() => { setMode(signup ? "login" : "signup"); setTried(false); setError(null); setInfo(null); }} style={{ color: "var(--fire-2)", fontWeight: 800 }}>
-            {signup ? "Entra" : "Créala"}
-          </button>
-        </div>
       </div>
     </div>
   );

@@ -1,15 +1,15 @@
-import { CATEGORIES, catFor } from "../genres";
-import { NO_FILTERS, RATINGS, RUNTIMES, YEARS, countFilters, runSearch, type Filters } from "../lib/filters";
+import { FilterList, filterSections, type FilterSection } from "../components/Filters";
+import { NO_FILTERS, countFilters, runSearch, type Filters } from "../lib/filters";
 import { Sheet } from "../components/People";
 import { BecauseRows, HypePeopleRow, PeopleRow } from "./Descubrir";
 import { TopHype } from "./Social";
 import { useEffect, useRef, useState } from "react";
-import { discover, trending } from "../api";
+import { discover, logoFor, trending } from "../api";
 import { keyOf, useHype } from "../store";
 import type { Media, Provider, RadarItem } from "../types";
 import { shuffle } from "../util";
 import { agendaInbox, myAgenda, today } from "../lib/agenda";
-import { DemoNote, Header, I, Logo, MediaCard, Poster, Section, SkelRow } from "../components/ui";
+import { DemoNote, Header, I, Logo, MediaCard, Poster, ProviderBadge, Section, SkelRow } from "../components/ui";
 
 /** Estado de un título del radar según dónde está y qué plataformas tienes */
 export function radarStatus(item: RadarItem, stream: Provider[] | undefined, mine: number[]) {
@@ -125,35 +125,28 @@ let lastQ = "";
 let lastF: Filters = NO_FILTERS;
 
 export function FiltersPanel({ f, setF, close, results }: { f: Filters; setF: (f: Filters) => void; close: () => void; results?: number | null }) {
-  const { onlyMine, setOnlyMine, myPlatforms } = useHype();
-  const cats = f.type === "all" ? CATEGORIES : catFor(f.type);
-  const chip = (on: boolean, label: string, onClick: () => void) => <button key={label} className={`tap chip${on ? " on" : ""}`} aria-pressed={on} onClick={onClick} style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{label}</button>;
-  const Title = ({ children }: { children: string }) => <h3 className="label" style={{ margin: "20px 0 10px" }}>{children}</h3>;
+  const { onlyMine, setOnlyMine, myPlatforms, platformNames } = useHype();
+  const where: FilterSection = {
+    key: "donde", title: "Dónde verlo", active: onlyMine && myPlatforms.length > 0,
+    value: onlyMine && myPlatforms.length ? myPlatforms.map(id => (platformNames[id] ?? "").replace(/ Video$|\+$/, "")).filter(Boolean).slice(0, 2).join(", ") + (myPlatforms.length > 2 ? "…" : "") : "Donde sea",
+    body: myPlatforms.length ? (
+      <div role="radiogroup" aria-label="Dónde verlo" style={{ paddingBottom: 8 }}>
+        {([[false, "Donde sea"], [true, "Solo en mis plataformas"]] as const).map(([v, l]) => (
+          <button key={l} className="tap" role="radio" aria-checked={onlyMine === v} onClick={() => setOnlyMine(v)}
+            style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", minHeight: 46, color: "var(--ink)", font: `${onlyMine === v ? 800 : 600} 14.5px var(--sans)`, textAlign: "left" }}>
+            {l}<span aria-hidden style={{ width: 22, height: 22, borderRadius: "50%", display: "grid", placeItems: "center", border: onlyMine === v ? 0 : "2px solid rgba(255,243,236,.22)", background: onlyMine === v ? "var(--flash)" : "transparent", color: "var(--on-flash)", font: "900 12px var(--sans)" }}>{onlyMine === v ? "✓" : ""}</span>
+          </button>
+        ))}
+        <div style={{ display: "flex", gap: 6, padding: "4px 0 6px" }}>{myPlatforms.map(id => <ProviderBadge key={id} p={{ id, name: platformNames[id] ?? "", logo: logoFor(id) }} size={28} />)}</div>
+      </div>
+    ) : <p className="muted" style={{ fontSize: 13, margin: "0 0 12px" }}>Marca tus plataformas en «Tú» para poder filtrar por ellas.</p>,
+  };
+  const secs = filterSections(f, setF);
   return (
     <>
-      {myPlatforms.length > 0 && (
-        <button type="button" className="tap" role="switch" aria-checked={onlyMine} onClick={() => setOnlyMine(!onlyMine)}
-          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", minHeight: 52, padding: "0 14px", borderRadius: 16, background: "var(--card)", border: "1px solid var(--line)", font: "800 14px var(--sans)", color: "var(--ink)" }}>
-          Solo en mis plataformas
-          <span style={{ width: 42, height: 24, borderRadius: 12, padding: 3, boxSizing: "border-box", background: onlyMine ? "var(--flame-deep)" : "var(--raised)", transition: "background .2s" }}>
-            <span style={{ display: "block", width: 18, height: 18, borderRadius: 9, background: "#fff", transform: `translateX(${onlyMine ? 18 : 0}px)`, transition: "transform .2s" }} />
-          </span>
-        </button>
-      )}
-      <Title>Qué buscas</Title>
-      <div style={{ display: "flex", gap: 8 }}>{([["all", "Todo"], ["tv", "Series"], ["movie", "Pelis"]] as const).map(([k, l]) => chip(f.type === k, l, () => setF({ ...f, type: k, maxRuntime: k === "tv" ? 0 : f.maxRuntime })))}</div>
-      <Title>Categorías</Title>
-      <div className="hrow chips-row" style={{ gap: 8, margin: "0 -20px" }}>{cats.map(c => chip(f.cats.includes(c.key), c.es, () => setF({ ...f, cats: f.cats.includes(c.key) ? f.cats.filter(x => x !== c.key) : [...f.cats, c.key] })))}</div>
-      <Title>Año</Title>
-      <div className="hrow chips-row" style={{ gap: 8, margin: "0 -20px" }}>{chip(!f.years, "Cualquiera", () => setF({ ...f, years: null }))}{YEARS.map(y => chip(f.years === y.key, y.label, () => setF({ ...f, years: y.key })))}</div>
-      <Title>Nota mínima</Title>
-      <div style={{ display: "flex", gap: 8 }}>{RATINGS.map(r => chip(f.minRating === r.v, r.v ? `★ ${r.label}` : r.label, () => setF({ ...f, minRating: r.v })))}</div>
-      {f.type !== "tv" && <>
-        <Title>Duración (pelis)</Title>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{RUNTIMES.map(r => chip(f.maxRuntime === r.v, r.label, () => setF({ ...f, maxRuntime: r.v })))}</div>
-      </>}
-      <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
-        <button className="tap btn ghost" onClick={() => setF(NO_FILTERS)} style={{ flex: 1 }}>Quitar filtros</button>
+      <FilterList sections={[secs[0], where, ...secs.slice(1)]} />
+      <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
+        <button className="tap btn ghost" onClick={() => { setF(NO_FILTERS); setOnlyMine(false); }} style={{ flex: 1 }}>Borrar todo</button>
         <button className="tap btn primary" onClick={close} style={{ flex: 1.4 }}>{results == null ? "Ver resultados" : `Ver ${results} resultado${results === 1 ? "" : "s"}`}</button>
       </div>
     </>

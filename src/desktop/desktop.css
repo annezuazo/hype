@@ -114,11 +114,15 @@
 .d-toasts { position: fixed; z-index: 60; left: 50%; bottom: 0; width: 440px; height: 0; transform: translateX(-50%); }
 
 /* Entrar */
-.d-auth { min-height: 100vh; display: grid; grid-template-columns: 1fr 440px; gap: 60px; align-items: center; padding: 40px 8vw; background: radial-gradient(900px 600px at 30% 20%, rgba(255,90,31,.25), transparent 60%), var(--bg); }
-.d-auth-text h1 { margin: 30px 0 16px; font: 800 48px/1.05 var(--display); letter-spacing: -.05em; max-width: 620px; }
-.d-auth-text p { margin: 0 0 12px; font-size: 18px; line-height: 1.55; color: var(--mid); max-width: 560px; }
-.d-auth-box { height: min(780px, calc(100vh - 80px)) !important; border-radius: 28px; border: 1px solid var(--line); box-shadow: 0 50px 100px rgba(0,0,0,.6); }
-@media (max-width: 1000px) { .d-auth { grid-template-columns: 1fr; } .d-auth-text { display: none; } .d-auth-box { margin: 0 auto; width: 440px; } .d-qv { grid-template-columns: 1fr; } .d-qv aside { position: static; } }
+.d-auth { min-height: 100vh; display: grid; grid-template-columns: 1fr 560px; background: var(--bg); }
+.d-auth-art { position: relative; overflow: hidden; min-height: 100vh; }
+.d-auth-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(18,12,10,.25), rgba(18,12,10,.7) 70%, var(--bg)), linear-gradient(0deg, var(--bg), transparent 50%); }
+.d-auth-text { position: absolute; left: 72px; right: 72px; bottom: 80px; display: grid; gap: 18px; max-width: 560px; }
+.d-auth-text h1 { margin: 0; font: 900 54px/1 var(--display); letter-spacing: -.05em; }
+.d-auth-text p { margin: 0; font-size: 17px; line-height: 1.5; color: rgba(255,243,236,.78); max-width: 520px; }
+.d-auth-side { display: flex; align-items: center; justify-content: center; padding: 40px; background: radial-gradient(90% 60% at 100% 0%, rgba(255,90,31,.16), transparent 60%), var(--bg); border-left: 1px solid var(--line); }
+.d-auth-box { width: 440px; height: min(780px, calc(100vh - 80px)) !important; border-radius: 28px; }
+@media (max-width: 1000px) { .d-auth { grid-template-columns: 1fr; } .d-auth-art { display: none; } .d-auth-box { margin: 0 auto; width: 440px; } .d-qv { grid-template-columns: 1fr; } .d-qv aside { position: static; } }
 @media (prefers-reduced-motion: reduce) { .d-card, .d-choose button { transition: none; } .d-preview { animation: none; } }
 
 /* ─── Páginas ─── */

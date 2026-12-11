@@ -193,6 +193,26 @@ export async function upcoming(providers: number[]): Promise<(Media & { date: st
   return out;
 }
 
+/** Todos los estrenos de un mes (series que empiezan y pelis que llegan a España), por fecha. «from» recorta el principio. */
+export async function upcomingMonth(month: string, opts: { providers?: number[]; type?: "all" | MediaType; from?: string } = {}): Promise<(Media & { date: string })[]> {
+  const [y, mo] = month.split("-").map(Number);
+  const first = `${month}-01`, last = ymd(Date.UTC(y, mo, 0, 12));
+  const from = opts.from && opts.from > first ? opts.from : first;
+  if (from > last) return [];
+  const prov = opts.providers?.length ? opts.providers.join("|") : undefined;
+  const want = (t: MediaType) => !opts.type || opts.type === "all" || opts.type === t;
+  const pages = [1, 2, 3];
+  const [tv, mv] = await Promise.all([
+    want("tv") ? Promise.all(pages.map(page => tmdb("discover/tv", { "first_air_date.gte": from, "first_air_date.lte": last, sort_by: "popularity.desc", with_watch_providers: prov, watch_region: REGION, page }).catch(() => ({ results: [] })))) : Promise.resolve([]),
+    want("movie") ? Promise.all(pages.map(page => tmdb("discover/movie", { "release_date.gte": from, "release_date.lte": last, region: REGION, with_release_type: "4|6", sort_by: "popularity.desc", with_watch_providers: prov, watch_region: REGION, page }).catch(() => ({ results: [] })))) : Promise.resolve([]),
+  ]);
+  const seen = new Set<string>();
+  const out: (Media & { date: string })[] = [];
+  for (const r of tv.flatMap((d: any) => d.results ?? [])) { const m = toMedia(r, "tv"); const k = `tv-${r.id}`; if (m && r.first_air_date && !seen.has(k) && (m.poster || (r.popularity ?? 0) > 3)) { seen.add(k); out.push({ ...m, date: r.first_air_date }); } }
+  for (const r of mv.flatMap((d: any) => d.results ?? [])) { const m = toMedia(r, "movie"); const k = `movie-${r.id}`; if (m && r.release_date && !seen.has(k)) { seen.add(k); out.push({ ...m, date: r.release_date }); } }
+  return out.filter(m => m.date >= from && m.date <= last).sort((a, b) => a.date.localeCompare(b.date));
+}
+
 /** ¿Está en alguna de estas plataformas? (para el filtro de Buscar) */
 export async function onPlatforms(m: { id: number; type: MediaType }, mine: number[]): Promise<boolean> {
   try { return (await whereToWatch(m.type, m.id)).stream.some(p => mine.includes(p.id)); } catch { return false; }

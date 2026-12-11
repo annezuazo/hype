@@ -183,3 +183,29 @@ input, button { font: inherit; color: inherit; }
 .wr-bar-v { transform-origin: bottom; animation: wr-grow-v .9s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes wr-grow-v { from { transform: scaleY(0); } }
 @media (prefers-reduced-motion: reduce) { .wr-bar-v { animation: none; } }
+
+/* ── Muro de portadas (login) ─────────────────────────────────────────── */
+.pw { position: absolute; inset: -60px; display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 16px; transform: rotate(-8deg) scale(1.15); opacity: .85; pointer-events: none; }
+.pw-col { display: flex; flex-direction: column; gap: 16px; }
+.pw-col.up { animation: pw-up 60s linear infinite; }
+.pw-col.down { animation: pw-down 60s linear infinite; }
+.pw-col img, .pw-ph { display: block; width: 100%; aspect-ratio: 2 / 3; flex-shrink: 0; object-fit: cover; border-radius: 16px; background: #1d1411; }
+@keyframes pw-up { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@keyframes pw-down { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+.big-h { position: relative; display: inline-block; justify-self: start; width: fit-content; font: 900 1em/1 var(--display); letter-spacing: -.05em; color: var(--ink); }
+.big-h-spark { position: absolute; top: -.07em; right: -.3em; width: .25em; height: .25em; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #ffe27a, #ff6a1a 60%, #ff3d6e); box-shadow: 0 0 .35em rgba(255, 90, 31, .8); animation: big-h-pulse 2.4s ease-in-out infinite; }
+@keyframes big-h-pulse { 50% { transform: scale(1.25); opacity: .85; } }
+
+/* ── Animación al entrar (ordenador) ──────────────────────────────────── */
+.intro { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: #120c0a; cursor: pointer; animation: intro-out .5s 1.25s ease-in forwards; }
+.intro::before { content: ""; position: absolute; width: 60vmin; height: 60vmin; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 90, 31, .45), transparent); animation: intro-glow 1.4s ease-out both; }
+.intro .big-h { justify-self: center; animation: intro-h 1.7s cubic-bezier(.2, .8, .2, 1) both; }
+.intro .big-h-spark { box-shadow: none; animation: intro-spark 1.7s ease-out both; }
+.intro-row { position: absolute; left: 0; right: 0; bottom: 12vh; display: flex; gap: 14px; padding-left: 8vw; }
+.intro-row span { width: 160px; height: 92px; border-radius: 10px; flex-shrink: 0; background-size: cover; background-position: center; animation: intro-row 1.3s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes intro-h { 0% { transform: scale(.3); opacity: 0; } 25% { transform: scale(1.12); opacity: 1; } 40%, 62% { transform: scale(1); } 100% { transform: scale(14); opacity: 0; } }
+@keyframes intro-spark { 0%, 18% { transform: scale(0); } 30% { transform: scale(1.9); } 45% { transform: scale(1); } }
+@keyframes intro-glow { 0% { transform: scale(.2); opacity: 0; } 40% { opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes intro-row { 0%, 30% { transform: translateX(60vw); opacity: 0; } 80% { opacity: 1; } 100% { transform: none; opacity: 0; } }
+@keyframes intro-out { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .pw-col.up, .pw-col.down, .big-h-spark { animation: none; } .intro { display: none; } }
