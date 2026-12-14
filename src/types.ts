@@ -79,7 +79,7 @@ export interface RadarItem {
 }
 
 export type Screen = "bienvenida" | "cuenta" | "plataformas" | "inicio" | "buscar" | "detalle" | "quevemos" | "radar" | "ajustes" | "config"
-  | "opiniones" | "wrapped" | "match" | "amigos" | "vistos" | "perfil" | "calendario" | "avisos" | "listas" | "lista" | "compensa" | "noche-crear" | "noche" | "persona";
+  | "opiniones" | "wrapped" | "match" | "amigos" | "vistos" | "perfil" | "calendario" | "avisos" | "listas" | "lista" | "compensa" | "noche-crear" | "noche" | "persona" | "usuario";
 
 /** Algo que has visto (y, si le pones nota, tu opinión pública) */
 export interface WatchedItem {

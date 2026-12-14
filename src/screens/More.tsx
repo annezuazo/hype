@@ -1,7 +1,7 @@
 import { tr } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import { IMG, discover, trending, whereToWatch } from "../api";
-import { keyOf, useHype } from "../store";
+import { keyOf, useHype, useKeep } from "../store";
 import type { Media, MediaType, Provider } from "../types";
 import { shuffle } from "../util";
 import { catByKey, catGenres, catName } from "../genres";
@@ -26,24 +26,24 @@ type Kind = MediaType | "any";
 
 export function QueVemos() {
   const { myPlatforms, platformNames, open, inRadar, addToRadar, go, cloud, user } = useHype();
-  const [solo, setSolo] = useState(false);
+  const [solo, setSolo] = useKeep("qv:solo", false);
   const friends = useFriends();
   const [wall, setWall] = useState<Media[]>([]);
   useEffect(() => {
     (myPlatforms.length ? discover({ type: "tv", providers: myPlatforms }) : trending("all")).then(r => setWall(r.filter(m => m.poster).slice(0, 9))).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [kind, setKind] = useState<Kind>("tv");
-  const [mood, setMood] = useState<string | null>(null);
-  const [f, setF] = useState<Filters>({ ...NO_FILTERS, type: "tv" });
+  const [kind, setKind] = useKeep<Kind>("qv:kind", "tv");
+  const [mood, setMood] = useKeep<string | null>("qv:mood", null);
+  const [f, setF] = useKeep<Filters>("qv:f", { ...NO_FILTERS, type: "tv" });
   const cats = f.cats;
   const setCats = (c: string[]) => setF({ ...f, cats: c });
   const [afinar, setAfinar] = useState(false);
-  const [plats, setPlats] = useState<number[]>(myPlatforms);
-  const [ideas, setIdeas] = useState<Media[] | null>(null);
-  const [i, setI] = useState(0);
+  const [plats, setPlats] = useKeep<number[]>("qv:plats", myPlatforms);
+  const [ideas, setIdeas] = useKeep<Media[] | null>("qv:ideas", null);
+  const [i, setI] = useKeep("qv:i", 0);
   const [loading, setLoading] = useState(false);
   const [where, setWhere] = useState<Provider[] | null>(null);
-  const [type, setType] = useState<MediaType>("tv");
+  const [type, setType] = useKeep<MediaType>("qv:type", "tv");
   const [drag, setDrag] = useState(0);
   const [fly, setFly] = useState<0 | 1 | -1>(0);
   const startX = useRef<number | null>(null);

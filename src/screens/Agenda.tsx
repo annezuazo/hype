@@ -1,7 +1,7 @@
 import { tr, fmtDate } from "../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IMG, providerLink, upcomingMonth } from "../api";
-import { useHype } from "../store";
+import { useHype, useKeep } from "../store";
 import type { InboxItem } from "../types";
 import { Header, I, Poster, ProviderBadge } from "../components/ui";
 import { Avatar, GENRE_NAME } from "./Social";
@@ -88,8 +88,8 @@ const ListIcon = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 
 export function Calendario() {
   const { radar, progress, watched, myPlatforms } = useHype();
-  const [tabSel, setTab] = useState<"mio" | "todo">("mio");
-  const [view, setView] = useState<"lista" | "mes">("lista");
+  const [tabSel, setTab] = useKeep<"mio" | "todo">("cal:tab", "mio");
+  const [view, setView] = useKeep<"lista" | "mes">("cal:view", "lista");
   const [mine, setMine] = useState<AgendaItem[] | null>(null);
   useEffect(() => { myAgenda(radar, progress, watched).then(setMine).catch(() => setMine([])); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -161,7 +161,7 @@ function LoTuyo({ mine }: { mine: AgendaItem[] | null }) {
 
 /** «Próximos estrenos»: todos, mes a mes; al bajar se carga el siguiente */
 function Proximos({ myPlatforms }: { myPlatforms: number[] }) {
-  const [f, setF] = useState<AllFilter>("all");
+  const [f, setF] = useKeep<AllFilter>("cal:f", "all");
   const [months, setMonths] = useState<{ mk: string; items: (AgendaItem & { genre?: string })[] }[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
@@ -212,7 +212,7 @@ function Proximos({ myPlatforms }: { myPlatforms: number[] }) {
 
 /** El mes entero en cuadrícula; al tocar un día, abajo lo que sale */
 function MesView({ tab, mine }: { tab: "mio" | "todo"; mine: AgendaItem[] | null }) {
-  const [mk, setMk] = useState(monthKey(today()));
+  const [mk, setMk] = useKeep("cal:mk", monthKey(today()));
   const [all, setAll] = useState<(AgendaItem & { genre?: string })[] | null>(null);
   const [day, setDay] = useState<string | null>(today());
   useEffect(() => {
@@ -279,8 +279,31 @@ const ago = (t: number) => {
   return d === 1 ? tr("Ayer") : tr("Hace {0} días", d);
 };
 
+/** Solicitudes para seguirte (perfil privado): Aceptar o ✕ */
+export function FollowRequests() {
+  const { requests, answerRequest, notify, openUser } = useHype();
+  if (!requests.length) return null;
+  return (
+    <section style={{ marginBottom: 14 }}>
+      <h2 className="label" style={{ margin: "4px 0 2px", textTransform: "uppercase" }}>{tr("Solicitudes · {0}", requests.length)}</h2>
+      {requests.map(r => (
+        <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderBottom: "1px solid var(--line)" }}>
+          <button className="tap" onClick={() => openUser(r.id)} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, color: "var(--ink)", textAlign: "left" }}>
+            <Avatar name={r.name} hue={r.hue} src={r.avatar} size={44} />
+            <span style={{ minWidth: 0 }}><b style={{ display: "block", font: "800 14.5px var(--sans)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</b><span className="muted" style={{ fontSize: 12.5 }}>{tr("Quiere seguirte")}</span></span>
+          </button>
+          <button className="tap" onClick={async () => { const ok = await answerRequest(r.id, true); notify(ok ? { title: tr("Solicitud aceptada"), text: tr("{0} ya puede ver lo que ves.", r.name) } : { title: tr("No se ha podido"), text: tr("Prueba otra vez.") }); }}
+            style={{ flexShrink: 0, minHeight: 36, padding: "0 14px", borderRadius: 999, background: "var(--flame-deep)", color: "#fff", font: "800 12.5px var(--sans)" }}>{tr("Aceptar")}</button>
+          <button className="tap" onClick={() => answerRequest(r.id, false)} aria-label={tr("Rechazar a {0}", r.name)}
+            style={{ flexShrink: 0, width: 36, height: 36, borderRadius: "50%", border: "1px solid var(--line)", display: "grid", placeItems: "center", color: "var(--ink)" }}><span style={{ width: 14, height: 14, display: "grid" }}>{I.close}</span></button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export function Avisos() {
-  const { inbox, markInboxRead, open, go, refreshPlans, refreshNights, answerPlan, setListId, setNightId, notify } = useHype();
+  const { requests, inbox, markInboxRead, open, go, refreshPlans, refreshNights, answerPlan, setListId, setNightId, notify } = useHype();
   const [seen] = useState(() => new Set(inbox.filter(x => x.read).map(x => x.id)));
   const [busy, setBusy] = useState<number | null>(null);
   useEffect(() => { refreshPlans(); refreshNights(); }, [refreshPlans, refreshNights]);
@@ -325,7 +348,8 @@ export function Avisos() {
     <div className="screen">
       <Header back title={tr("Avisos")} right={unread ? <button className="tap" onClick={markInboxRead} style={{ minHeight: 40, font: "800 12.5px var(--sans)", color: "var(--fire-2)" }}>{tr("Marcar todo leído")}</button> : undefined} />
       <div className="scroll" style={{ padding: "0 20px 24px" }}>
-        {!inbox.length ? (
+        <FollowRequests />
+        {!inbox.length && !requests.length ? (
           <div style={{ display: "grid", placeItems: "center", textAlign: "center", padding: "60px 20px" }}>
             <span style={{ width: 64, height: 64, borderRadius: "50%", display: "grid", placeItems: "center", background: "rgba(255,90,31,.14)", color: "var(--fire-2)" }}><span style={{ width: 28, height: 28, display: "grid" }}>{I.bell}</span></span>
             <div className="h2" style={{ fontSize: 18, marginTop: 16 }}>{tr("Sin avisos todavía")}</div>

@@ -33,7 +33,7 @@ const wRow = (w: WatchedItem, userId: string) => ({
   minutes: w.minutes, genres: w.genres, rating: w.rating ?? null, reactions: w.reactions, body: w.body ?? null, spoiler: w.spoiler,
   watched_at: new Date(w.at).toISOString(), updated_at: new Date().toISOString(),
 });
-const wFrom = (x: any): WatchedItem => ({
+export const wFrom = (x: any): WatchedItem => ({
   id: x.tmdb_id, type: x.media_type, title: x.title, year: x.year ?? undefined, poster: x.poster, minutes: x.minutes ?? 0,
   genres: x.genres ?? [], rating: x.rating ?? undefined, reactions: x.reactions ?? [], body: x.body ?? undefined, spoiler: !!x.spoiler,
   at: Date.parse(x.watched_at),
@@ -55,6 +55,13 @@ function useHypeState(showcase: boolean) {
   const [radar, setRadar] = usePersistent<RadarItem[]>("radar", [], ns);
   const [watched, setWatched] = usePersistent<Record<string, WatchedItem>>("watched", {}, ns);
   const [publicName, setPublicNameState] = useState<string | null>(null);
+  /** Perfil privado: para seguirte te tienen que mandar una solicitud */
+  const [isPrivate, setIsPrivateState] = useState(false);
+  /** Solicitudes que te han mandado (perfil privado) y las que has mandado tú */
+  const [requests, setRequests] = useState<{ id: string; name: string; hue: number; avatar?: string | null; at: number }[]>([]);
+  const [sentRequests, setSentRequests] = usePersistent<string[]>("sent-requests", [], "hype");
+  /** El perfil de otra persona que estás mirando */
+  const [userView, setUserView] = useState<string | null>(null);
   const [avatar, setAvatarState] = usePersistent<string | null>("avatar", null, ns);
   /** Buzón de avisos dentro de la app */
   const [inbox, setInbox] = usePersistent<InboxItem[]>("inbox", [], ns);
@@ -108,23 +115,32 @@ function useHypeState(showcase: boolean) {
   const [screen, setScreen] = useState<Screen>(showcase || (!cloud && onboarded) ? "inicio" : "bienvenida");
   const screenRef = useRef(screen);
   screenRef.current = screen;
-  const [, setStack] = useState<Screen[]>([]);
+  // Cada paso guarda la pantalla, lo que tenía abierto y hasta dónde habías bajado
+  const [, setStack] = useState<NavEntry[]>([]);
   const [current, setCurrent] = useState<Media | null>(null);
+  const ctx = useRef<{ media: Media | null; listId: string | null; personId: number | null; nightId: string | null; userView: string | null }>({ media: null, listId: null, personId: null, nightId: null, userView: null });
 
   const go = useCallback((s: Screen) => {
     const from = screenRef.current;
     screenRef.current = s;
-    setStack(p => [...p, from].slice(-30));
+    const entry: NavEntry = { s: from, ...ctx.current, scroll: readScroll() };
+    setStack(p => [...p, entry].slice(-30));
     setScreen(s);
   }, []);
-  const tab = useCallback((s: Screen) => { setStack([]); setScreen(s); }, []);
+  const tab = useCallback((s: Screen) => { setStack([]); screenRef.current = s; setScreen(s); }, []);
   const back = useCallback(() => {
     setStack(p => {
       const n = [...p];
-      setScreen(n.pop() ?? "inicio");
+      const e = n.pop();
+      if (!e) { setScreen("inicio"); screenRef.current = "inicio"; return n; }
+      setCurrent(e.media); setListId(e.listId); setPersonId(e.personId); setNightId(e.nightId); setUserView(e.userView);
+      pendingScroll.v = e.scroll;
+      screenRef.current = e.s;
+      setScreen(e.s);
       return n;
     });
   }, []);
+  ctx.current = { media: current, listId, personId, nightId, userView };
   const open = useCallback((m: Media) => { setCurrent(m); go("detalle"); }, [go]);
 
   // Avisos tipo banner
@@ -331,6 +347,7 @@ function useHypeState(showcase: boolean) {
         const { data: who, error: fe } = await cloud.rpc("accept_invite", { inviter: friend });
         if (!fe && who) {
           setFollowing(f => (f.includes(friend) ? f : [...f, friend]));
+          socialPush(friend, "follow");
           notify({ title: tr("Ahora tú y {0} os seguís", who), text: tr("Ya podéis ver lo que veis y proponeros planes."), onTap: () => go("amigos"), ms: 6000 });
         }
       }
@@ -341,7 +358,7 @@ function useHypeState(showcase: boolean) {
     try { history.replaceState(null, "", location.pathname); } catch { /* nada */ }
     const { data: name, error: je } = await cloud.rpc("join_list", { l: id });
     if (!je && name) {
-      setListId(id); setStack(["inicio"]); setScreen("lista");
+      setListId(id); setStack([HOME_ENTRY]); setScreen("lista");
       notify({ title: tr("Te has unido a la lista"), text: tr("«{0}». Ya podéis añadir cosas entre todos.", name) });
     } else notify({ title: tr("No hemos encontrado esa lista"), text: tr("Puede que la hayan borrado.") });
   };
@@ -372,9 +389,9 @@ function useHypeState(showcase: boolean) {
       if (e.data?.type !== "hype-open") return;
       const t = target(e.data.url);
       if (t === "radar") tab("radar");
-      if (t === "avisos") { setStack(["inicio"]); setScreen("avisos"); }
+      if (t === "avisos") { setStack([HOME_ENTRY]); setScreen("avisos"); }
       const nid = new URL(e.data.url, location.origin).searchParams.get("id");
-      if (t === "noche" && nid) { setNightId(nid); setStack(["inicio"]); setScreen("noche"); }
+      if (t === "noche" && nid) { setNightId(nid); setStack([HOME_ENTRY]); setScreen("noche"); }
     };
     navigator.serviceWorker?.addEventListener("message", onMsg);
     return () => navigator.serviceWorker?.removeEventListener("message", onMsg);
@@ -410,7 +427,25 @@ function useHypeState(showcase: boolean) {
         db.from("public_profiles").upsert({ id: userId, name: metaName.slice(0, 30), hue }).then(({ error: pe }) => { if (!pe) setPublicNameState(metaName.slice(0, 30)); });
       }
       if (pub && "avatar" in pub) setAvatarState(pub.avatar ?? null);
-      setFollowing((fol ?? []).map((f: any) => f.followee));
+      const fl = (fol ?? []).map((f: any) => f.followee as string);
+      setFollowing(fl);
+      setIsPrivateState(!!pub?.is_private);
+      // Solicitudes: las que te llegan y las tuyas que ya han aceptado
+      db.from("follow_requests").select("from_user, to_user, created_at").or(`to_user.eq.${userId},from_user.eq.${userId}`).then(async ({ data: rq, error: re }) => {
+        if (re || !rq) return;
+        const mine = rq.filter((r: any) => r.to_user === userId);
+        const { data: ps } = mine.length ? await db.from("public_profiles").select("*").in("id", mine.map((r: any) => r.from_user)) : { data: [] as any[] };
+        setRequests(mine.map((r: any) => { const p = (ps ?? []).find((x: any) => x.id === r.from_user); return { id: r.from_user, name: p?.name ?? tr("Alguien de HYPE"), hue: p?.hue ?? 20, avatar: p?.avatar ?? null, at: Date.parse(r.created_at) || Date.now() }; }));
+        const stillPending = rq.filter((r: any) => r.from_user === userId).map((r: any) => r.to_user as string);
+        setSentRequests(prev => {
+          const accepted = prev.filter(id => fl.includes(id));
+          if (accepted.length) db.from("public_profiles").select("id,name").in("id", accepted).then(({ data: ap }) => addInbox(accepted.map(id => ({
+            id: `acepta-${id}`, kind: "seguidor" as const, at: Date.now(),
+            title: tr("{0} ha aceptado tu solicitud", (ap ?? []).find((x: any) => x.id === id)?.name ?? tr("Alguien")), text: tr("Ya puedes ver lo que ve y sus opiniones."),
+          }))));
+          return stillPending;
+        });
+      });
       db.from("follows").select("follower, created_at").eq("followee", userId).then(async ({ data: fans }) => {
         if (!fans) return;
         const ids = fans.map((f: any) => f.follower as string);
@@ -450,8 +485,8 @@ function useHypeState(showcase: boolean) {
       if (!isNew && pendingRadar.current) {
         const t = pendingRadar.current;
         pendingRadar.current = false;
-        if (t === "avisos") { setStack(["inicio"]); setScreen("avisos"); }
-        else if (t === "noche") { setStack(["inicio"]); setScreen("noche"); }
+        if (t === "avisos") { setStack([HOME_ENTRY]); setScreen("avisos"); }
+        else if (t === "noche") { setStack([HOME_ENTRY]); setScreen("noche"); }
         else { setStack([]); setScreen("radar"); }
       }
       if (!isNew) joinPending.current();
@@ -544,16 +579,67 @@ function useHypeState(showcase: boolean) {
     return result;
   }, [cloud, userId, setAvatarState]);
 
-  const follow = useCallback(async (id: string) => {
-    if (!cloud || !userId) return;
+  /** Aviso al móvil de la otra persona (seguir, solicitud, aceptar) */
+  const socialPush = useCallback(async (to: string, kind: "follow" | "request" | "accept") => {
+    if (!cloud) return;
+    try {
+      const { data } = await cloud.auth.getSession();
+      const token = data.session?.access_token;
+      if (token) await fetch("/api/social-push", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ to, kind }) });
+    } catch { /* sin aviso, no pasa nada */ }
+  }, [cloud]);
+  /** Seguir: si su perfil es privado, se le manda una solicitud */
+  const follow = useCallback(async (id: string): Promise<"followed" | "requested" | false> => {
+    if (!cloud || !userId || id === userId) return false;
+    const { data: p } = await cloud.from("public_profiles").select("is_private").eq("id", id).maybeSingle();
+    if (p?.is_private) {
+      setSentRequests(s => (s.includes(id) ? s : [...s, id]));
+      const { error } = await cloud.from("follow_requests").insert({ from_user: userId, to_user: id });
+      if (error && error.code !== "23505") { setSentRequests(s => s.filter(x => x !== id)); return false; }
+      if (!error) socialPush(id, "request");
+      return "requested";
+    }
     setFollowing(f => (f.includes(id) ? f : [...f, id]));
-    await cloud.from("follows").upsert({ follower: userId, followee: id });
-  }, [cloud, userId]);
+    const { error } = await cloud.from("follows").insert({ follower: userId, followee: id });
+    if (error && error.code !== "23505") { setFollowing(f => f.filter(x => x !== id)); return false; }
+    if (!error) socialPush(id, "follow");
+    return "followed";
+  }, [cloud, userId, socialPush, setSentRequests]);
   const unfollow = useCallback(async (id: string) => {
     if (!cloud || !userId) return;
     setFollowing(f => f.filter(x => x !== id));
     await cloud.from("follows").delete().eq("follower", userId).eq("followee", id);
   }, [cloud, userId]);
+  const cancelRequest = useCallback(async (id: string) => {
+    if (!cloud || !userId) return;
+    setSentRequests(s => s.filter(x => x !== id));
+    await cloud.from("follow_requests").delete().eq("from_user", userId).eq("to_user", id);
+  }, [cloud, userId, setSentRequests]);
+  const answerRequest = useCallback(async (id: string, yes: boolean) => {
+    if (!cloud || !userId) return false;
+    setRequests(r => r.filter(x => x.id !== id));
+    if (yes) {
+      const { data, error } = await cloud.rpc("accept_follow", { requester: id });
+      if (error || !data) return false;
+      socialPush(id, "accept");
+      return true;
+    }
+    await cloud.from("follow_requests").delete().eq("from_user", id).eq("to_user", userId);
+    return true;
+  }, [cloud, userId, socialPush]);
+  const setPrivate = useCallback(async (p: boolean) => {
+    if (!cloud || !userId) return false;
+    const prev = isPrivate;
+    setIsPrivateState(p);
+    const { error } = await cloud.rpc("set_private", { p });
+    if (error) { setIsPrivateState(prev); return false; }
+    if (!p) { setRequests([]); }
+    return true;
+  }, [cloud, userId, isPrivate]);
+  const openUser = useCallback((id: string) => {
+    if (id === userId) { tab("ajustes"); return; }
+    setUserView(id); go("usuario");
+  }, [userId, go, tab]);
 
   const deleteAccount = useCallback(async () => {
     if (!cloud) return false;
@@ -629,7 +715,7 @@ function useHypeState(showcase: boolean) {
     screen, go, tab, back, open, current,
     onboarded, finishOnboarding, resetAll, saveProfile,
     watched, markWatched, unmarkWatched, saveOpinion, removeOpinion, publicName, setPublicName, avatar, progress, setProgress,
-    inbox, addInbox, markInboxRead, listId, setListId, refreshPlans, refreshNights, proposePlan, answerPlan, nightId, setNightId, seenLocal, personId, setPersonId, reminders, hasReminder, toggleReminder, prices, setPrices, onlyMine, setOnlyMine, following, follow, unfollow, deleteAccount,
+    inbox, addInbox, markInboxRead, listId, setListId, refreshPlans, refreshNights, proposePlan, answerPlan, nightId, setNightId, seenLocal, personId, setPersonId, reminders, hasReminder, toggleReminder, prices, setPrices, onlyMine, setOnlyMine, following, follow, unfollow, cancelRequest, answerRequest, requests, sentRequests, isPrivate, setPrivate, userView, openUser, deleteAccount,
     isCloud: !!cloud, user, authReady, synced, signUp, signIn, resetPassword, accessToken, cloud,
     myPlatforms, setMyPlatforms, platformNames, setPlatformNames,
     radar, inRadar, addToRadar, removeFromRadar, checkRadar, avail,
@@ -639,6 +725,37 @@ function useHypeState(showcase: boolean) {
 
 export type HypeState = ReturnType<typeof useHypeState>;
 const Ctx = createContext<HypeState | null>(null);
+
+const HOME_ENTRY = { s: "inicio" as Screen, media: null, listId: null, personId: null, nightId: null, userView: null, scroll: { list: [], win: 0 } };
+type NavEntry = { s: Screen; media: Media | null; listId: string | null; personId: number | null; nightId: string | null; userView: string | null; scroll: { list: number[]; win: number } };
+/** Posición del scroll de la pantalla actual (las zonas con scroll y la ventana en el ordenador) */
+function readScroll() {
+  try { return { list: Array.from(document.querySelectorAll<HTMLElement>("main .scroll, .d-main .scroll")).map(e => e.scrollTop), win: window.scrollY }; } catch { return { list: [], win: 0 }; }
+}
+/** Al volver: el scroll que hay que recuperar (se aplica en cuanto la pantalla tiene contenido) */
+export const pendingScroll: { v: { list: number[]; win: number } | null } = { v: null };
+export function restoreScroll() {
+  const want = pendingScroll.v; pendingScroll.v = null;
+  if (!want) { try { window.scrollTo(0, 0); } catch { /* nada */ } return; }
+  let tries = 0;
+  const tick = () => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>("main .scroll, .d-main .scroll"));
+    let done = true;
+    els.forEach((e, i) => { const y = want.list[i] ?? 0; if (y) { e.scrollTop = y; if (Math.abs(e.scrollTop - y) > 4) done = false; } });
+    if (want.win) { window.scrollTo(0, want.win); if (Math.abs(window.scrollY - want.win) > 4) done = false; }
+    if (!done && ++tries < 25) setTimeout(tick, 80);
+  };
+  requestAnimationFrame(tick);
+}
+/** Estado que no se pierde al ir a otra pantalla y volver */
+const KEEP = new Map<string, unknown>();
+export function useKeep<T>(key: string, init: T | (() => T)) {
+  const [v, setV] = useState<T>(() => (KEEP.has(key) ? (KEEP.get(key) as T) : typeof init === "function" ? (init as () => T)() : init));
+  useEffect(() => { KEEP.set(key, v); }, [key, v]);
+  return [v, setV] as const;
+}
+export const clearKeep = () => KEEP.clear();
+export const setKeep = (key: string, v: unknown) => KEEP.set(key, v);
 
 export function HypeProvider({ children, showcase = false }: { children: ReactNode; showcase?: boolean }) {
   const s = useHypeState(showcase);

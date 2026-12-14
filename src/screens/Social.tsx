@@ -1,11 +1,12 @@
 import { tr, fmtDate } from "../i18n";
 import { useEffect, useMemo, useState } from "react";
-import { useHype, keyOf } from "../store";
+import { useHype, keyOf, useKeep } from "../store";
 import type { Detail, Media, WatchedItem } from "../types";
 import { CATEGORIES, catName } from "../genres";
 import { Header, I, Poster } from "../components/ui";
 import { drawShare, shareImage, type ShareKind } from "../lib/wrappedImage";
-import { loadFriends, PersonRow, SearchBox, usePeopleSearch } from "../components/People";
+import { FollowRequests } from "./Agenda";
+import { loadFriends, PersonRow, SearchBox, usePeopleSearch, FollowButton } from "../components/People";
 
 // ─── Piezas comunes ──────────────────────────────────────────────────────────
 
@@ -14,7 +15,7 @@ const RATING_NAMES = [tr("Floja"), tr("Normal"), tr("Está bien"), tr("Muy buena
 // Se guardan en castellano y se muestran traducidas
 export const REACTIONS = [tr("Me ha flipado"), tr("Final brutal"), tr("Lenta al principio"), tr("La recomiendo"), tr("No es para mí")];
 
-function Flames({ n, size = 14 }: { n: number; size?: number }) {
+export function Flames({ n, size = 14 }: { n: number; size?: number }) {
   return (
     <span style={{ display: "inline-flex", gap: 2 }} aria-label={tr("{0} de 5 llamas", n)}>
       {[1, 2, 3, 4, 5].map(i => (
@@ -227,18 +228,27 @@ export function SeenCard({ d, m, onPublished, hypeButton, circles }: { d: Detail
   );
 }
 
+/** Opiniones de una peli: las de perfiles privados llegan sin nombre (title_reviews en privacidad.sql) */
+async function titleReviews(cloud: any, t: number, mt: string): Promise<any[]> {
+  const { data, error } = await cloud.rpc("title_reviews", { t, mt });
+  if (!error && Array.isArray(data)) return data;
+  const { data: rows } = await cloud.from("watched").select("id,user_id,rating,reactions,body,spoiler,updated_at").eq("media_type", mt).eq("tmdb_id", t).not("rating", "is", null).order("updated_at", { ascending: false }).limit(60);
+  return rows ?? [];
+}
+
 /** Al final de la ficha: dos opiniones y «Ver todas» */
 export function OpinionesPreview({ m, refresh }: { m: Media; refresh: number }) {
-  const { cloud, user, go } = useHype();
+  const { cloud, user, go, openUser } = useHype();
   const [rows, setRows] = useState<(Review & { count?: number })[] | null>(null);
   const [count, setCount] = useState(0);
   useEffect(() => {
     if (!cloud || !user) return;
     (async () => {
-      const { data, count: c } = await cloud.from("watched").select("id,user_id,rating,reactions,body,spoiler,updated_at", { count: "exact" })
-        .eq("media_type", m.type).eq("tmdb_id", m.id).not("rating", "is", null).order("updated_at", { ascending: false }).limit(6);
-      const list = (data ?? []).filter((r: any) => r.body && !r.spoiler).slice(0, 2);
-      const { data: ps } = list.length ? await cloud.from("public_profiles").select("*").in("id", list.map((r: any) => r.user_id)) : { data: [] as any[] };
+      const data = await titleReviews(cloud, m.id, m.type);
+      const c = data.length;
+      const list = data.filter((r: any) => r.body && !r.spoiler).slice(0, 2);
+      const uids = list.map((r: any) => r.user_id).filter(Boolean);
+      const { data: ps } = uids.length ? await cloud.from("public_profiles").select("*").in("id", uids) : { data: [] as any[] };
       const P = new Map((ps ?? []).map((p: any) => [p.id, p]));
       setCount(c ?? 0);
       setRows(list.map((r: any) => ({ ...r, name: r.user_id === user.id ? tr("Tú") : P.get(r.user_id)?.name ?? tr("Alguien de HYPE"), hue: P.get(r.user_id)?.hue ?? 20, avatar: P.get(r.user_id)?.avatar ?? null, likes: 0, liked: false })));
@@ -255,9 +265,9 @@ export function OpinionesPreview({ m, refresh }: { m: Media; refresh: number }) 
         <p className="muted" style={{ fontSize: 13.5, margin: "8px 0 0" }}>{count ? tr("Hay notas, pero sin comentario todavía.") : tr("Aún nadie ha opinado. Cuando la veas, sé la primera.")}</p>
       ) : rows.map(r => (
         <div key={r.id} style={{ display: "flex", gap: 10, padding: "12px 0", borderTop: "1px solid var(--line)" }}>
-          <Avatar name={r.name} hue={r.hue} src={r.avatar} size={32} />
+          <button className="tap" disabled={!r.user_id} onClick={() => r.user_id && openUser(r.user_id)} aria-label={r.user_id ? tr("Ver el perfil de {0}", r.name) : r.name} style={{ alignSelf: "flex-start" }}><Avatar name={r.name} hue={r.hue} src={r.avatar} size={32} /></button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, font: "800 13.5px var(--sans)" }}>{r.name}<Flames n={r.rating} size={12} /></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, font: "800 13.5px var(--sans)" }}><button className="tap" disabled={!r.user_id} onClick={() => r.user_id && openUser(r.user_id)} style={{ color: "var(--ink)", font: "inherit", textAlign: "left" }}>{r.name}</button><Flames n={r.rating} size={12} /></div>
             <div style={{ fontSize: 13.5, lineHeight: 1.45, color: "var(--mid)", marginTop: 4, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{r.body}</div>
           </div>
         </div>
@@ -268,21 +278,20 @@ export function OpinionesPreview({ m, refresh }: { m: Media; refresh: number }) 
 
 // ─── Opiniones de la gente ───────────────────────────────────────────────────
 
-type Review = { id: number; user_id: string; rating: number; reactions: string[]; body: string | null; spoiler: boolean; updated_at: string; name: string; hue: number; avatar?: string | null; likes: number; liked: boolean };
+type Review = { id: number; user_id: string | null; rating: number; reactions: string[]; body: string | null; spoiler: boolean; updated_at: string; name: string; hue: number; avatar?: string | null; likes: number; liked: boolean };
 
 export function Opiniones() {
-  const { current, cloud, user, following } = useHype();
+  const { current, cloud, user, following, openUser } = useHype();
   const [list, setList] = useState<Review[] | null>(null);
-  const [tab, setTab] = useState<"todas" | "sin" | "amigos">("todas");
+  const [tab, setTab] = useKeep<"todas" | "sin" | "amigos">("op:tab", "todas");
   const [open, setOpen] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
     if (!cloud || !current || !user) return;
     (async () => {
-      const { data: rows } = await cloud.from("watched").select("id,user_id,rating,reactions,body,spoiler,updated_at")
-        .eq("media_type", current.type).eq("tmdb_id", current.id).not("rating", "is", null).order("updated_at", { ascending: false }).limit(60);
-      const ids = (rows ?? []).map(r => r.id);
-      const users = [...new Set((rows ?? []).map(r => r.user_id))];
+      const rows = await titleReviews(cloud, current.id, current.type);
+      const ids = rows.map((r: any) => r.id);
+      const users = [...new Set(rows.map((r: any) => r.user_id).filter(Boolean))] as string[];
       const [{ data: profs }, { data: likes }] = await Promise.all([
         users.length ? cloud.from("public_profiles").select("*").in("id", users) : Promise.resolve({ data: [] as any[] }),
         ids.length ? cloud.from("review_likes").select("watched_id,user_id").in("watched_id", ids) : Promise.resolve({ data: [] as any[] }),
@@ -306,7 +315,7 @@ export function Opiniones() {
   if (!cloud || !user) return <div className="screen"><Header back title={tr("Opiniones")} /><NeedAccount what={tr("Para leer y publicar opiniones, crea una cuenta o entra en la tuya.")} /></div>;
   const all = list ?? [];
   const avg = all.length ? all.reduce((a, r) => a + r.rating, 0) / all.length : 0;
-  const shown = all.filter(r => tab === "todas" || (tab === "sin" && !r.spoiler) || (tab === "amigos" && following.includes(r.user_id)));
+  const shown = all.filter(r => tab === "todas" || (tab === "sin" && !r.spoiler) || (tab === "amigos" && !!r.user_id && following.includes(r.user_id)));
 
   return (
     <div className="screen">
@@ -349,14 +358,14 @@ export function Opiniones() {
                 const hidden = r.spoiler && !open[r.id] && r.user_id !== user.id;
                 return (
                   <article key={r.id} style={{ padding: "13px 14px", borderRadius: 18, background: "var(--card)", border: "1px solid var(--line)", display: "grid", gap: 8 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <button className="tap" disabled={!r.user_id} onClick={() => r.user_id && openUser(r.user_id)} style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--ink)", textAlign: "left", width: "100%" }}>
                       <Avatar name={r.name} hue={r.hue} src={r.avatar} />
                       <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={{ display: "block", font: "800 13.5px var(--sans)" }}>{r.name}{following.includes(r.user_id) && <span style={{ color: "var(--fire-2)", fontWeight: 700 }}> {tr("· amiga/o")}</span>}</span>
+                        <span style={{ display: "block", font: "800 13.5px var(--sans)" }}>{r.name}{!!r.user_id && following.includes(r.user_id) && <span style={{ color: "var(--fire-2)", fontWeight: 700 }}> {tr("· amiga/o")}</span>}</span>
                         <span className="muted" style={{ display: "block", fontSize: 11.5 }}>{ago(r.updated_at)}</span>
                       </span>
                       <Flames n={r.rating} size={13} />
-                    </div>
+                    </button>
                     {r.reactions.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{r.reactions.map(x => <span key={x} style={{ padding: "4px 9px", borderRadius: 999, background: "rgba(255,90,31,.14)", color: "#ffb98a", font: "700 11.5px var(--sans)" }}>{tr(x)}</span>)}</div>}
                     {r.body && (hidden ? (
                       <button className="tap" onClick={() => setOpen(o => ({ ...o, [r.id]: true }))} style={{ textAlign: "left", padding: "10px 12px", minHeight: 44, borderRadius: 12, border: "1px dashed rgba(255,90,31,.5)", background: "rgba(255,90,31,.08)", color: "#ffb98a", font: "700 13px var(--sans)" }}>
@@ -410,7 +419,6 @@ export function wrappedStats(items: WatchedItem[]) {
 function useCountUp(to: number, ms = 1400, delay = 250) {
   const [v, setV] = useState(0);
   useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { setV(to); return; }
     let raf = 0;
     const start = performance.now() + delay;
     const tick = (t: number) => {
@@ -640,7 +648,7 @@ function WrappedShare({ s, name, onBusy }: { s: ReturnType<typeof wrappedStats>;
 type Candidate = { user_id: string; name: string; hue: number; score: number; shared: { title: string; poster: string | null }[] };
 
 export function Match() {
-  const { cloud, user, publicName, following, follow, unfollow, avatar } = useHype();
+  const { cloud, user, publicName, avatar } = useHype();
   const [list, setList] = useState<Candidate[] | null>(null);
   const [i, setI] = useState(0);
   useEffect(() => {
@@ -651,7 +659,7 @@ export function Match() {
   if (!cloud || !user) return <div className="screen"><Header back title={tr("Tu match")} /><NeedAccount what={tr("Para encontrar gente con tus mismos gustos, crea una cuenta o entra en la tuya.")} /></div>;
   if (!publicName) return <div className="screen"><Header back title={tr("Tu match")} /><NameSetup /></div>;
   const c = list && list.length ? list[i % list.length] : null;
-  const on = c ? following.includes(c.user_id) : false;
+
 
   return (
     <div className="screen" style={{ background: "radial-gradient(380px 320px at 50% 18%, rgba(255,90,31,.3), transparent 70%), var(--bg)" }}>
@@ -692,7 +700,7 @@ export function Match() {
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: 10, padding: "10px 20px 14px", flexShrink: 0 }}>
             <button className="tap btn ghost" onClick={() => setI(n => n + 1)} disabled={list!.length < 2}>{tr("Otra persona")}</button>
-            <button className={`tap btn ${on ? "ghost" : "primary"}`} onClick={() => (on ? unfollow(c.user_id) : follow(c.user_id))}>{on ? tr("Siguiendo ✓") : tr("Seguir a {0}", c.name)}</button>
+            <FollowButton id={c.user_id} big />
           </div>
         </>
       )}
@@ -706,8 +714,8 @@ type FeedItem = { id: number; user_id: string; title: string; poster: string | n
 type Plan = { tmdb_id: number; media_type: "movie" | "tv"; title: string; poster: string | null; friends: string[] };
 
 export function Amigos() {
-  const { cloud, user, publicName, following, go, open, notify, follow, unfollow } = useHype();
-  const [q, setQ] = useState("");
+  const { cloud, user, publicName, following, go, open, notify, openUser } = useHype();
+  const [q, setQ] = useKeep("amigos:q", "");
   const found = usePeopleSearch(q);
   const searching = q.trim().length >= 2;
   const [people, setPeople] = useState<{ id: string; name: string; hue: number; avatar?: string | null }[]>([]);
@@ -745,15 +753,14 @@ export function Amigos() {
       <Header back title={tr("Amigos")} />
       <div className="pad" style={{ flexShrink: 0, marginBottom: 12 }}><SearchBox value={q} onChange={setQ} placeholder={tr("Nombre o correo de tu amigo")} /></div>
       <div className="scroll" style={{ padding: "0 20px 16px", display: "grid", gap: 16, alignContent: "start" }}>
+        {!searching && <FollowRequests />}
         {searching && (
           found === null ? <div className="skel" style={{ height: 120 }} /> : !found.length ? (
             <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>{q.includes("@") ? tr("No hay ninguna cuenta con ese correo.") : <>{tr("No hay nadie en HYPE que se llame «")}{q.trim()}{tr("». Si ya tiene cuenta, puede que aún no haya puesto su nombre:")} <b style={{ color: "var(--ink)" }}>{tr("escribe su correo exacto")}</b> {tr("o mándale tu enlace.")}</>}</div>
           ) : (
             <div>{found.map(p => {
-              const on = following.includes(p.id);
               return <PersonRow key={p.id} p={p} right={
-                <button className="tap" onClick={() => (on ? unfollow(p.id) : follow(p.id))} aria-pressed={on}
-                  style={{ minHeight: 36, padding: "0 14px", borderRadius: 999, font: "800 12.5px var(--sans)", background: on ? "var(--raised)" : "var(--flame-deep)", color: "#fff" }}>{on ? tr("Siguiendo") : tr("Seguir")}</button>
+                <FollowButton id={p.id} isPrivate={p.is_private} />
               } />;
             })}</div>
           )
@@ -799,15 +806,16 @@ export function Amigos() {
             {feed.map(f => {
               const p = nameOf(f.user_id);
               return (
-                <button key={f.id} className="tap" onClick={() => open({ id: f.tmdb_id, type: f.media_type, title: f.title, poster: f.poster })}
-                  style={{ display: "flex", gap: 12, alignItems: "center", width: "100%", padding: "12px 0", borderTop: "1px solid var(--line)", textAlign: "left", color: "var(--ink)" }}>
-                  <Avatar name={p?.name ?? "?"} hue={p?.hue ?? 20} src={p?.avatar} size={36} />
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.4 }}>
-                    <b>{p?.name ?? tr("Alguien")}</b> {f.rating === 1 ? tr("le ha dado 1 llama a") : tr("le ha dado {0} llamas a", f.rating)} <b>{f.title}</b>
-                    <span className="muted" style={{ display: "block", fontSize: 12 }}>{ago(f.updated_at)}</span>
-                  </span>
-                  <span style={{ width: 34, flexShrink: 0 }}><Poster m={{ id: f.tmdb_id, title: f.title, poster: f.poster }} width={34} /></span>
-                </button>
+                <div key={f.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "12px 0", borderTop: "1px solid var(--line)" }}>
+                  <button className="tap" onClick={() => openUser(f.user_id)} aria-label={tr("Ver el perfil de {0}", p?.name ?? "")}><Avatar name={p?.name ?? "?"} hue={p?.hue ?? 20} src={p?.avatar} size={36} /></button>
+                  <button className="tap" onClick={() => open({ id: f.tmdb_id, type: f.media_type, title: f.title, poster: f.poster })} style={{ flex: 1, minWidth: 0, display: "flex", gap: 12, alignItems: "center", textAlign: "left", color: "var(--ink)" }}>
+                    <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.4 }}>
+                      <b>{p?.name ?? tr("Alguien")}</b> {f.rating === 1 ? tr("le ha dado 1 llama a") : tr("le ha dado {0} llamas a", f.rating)} <b>{f.title}</b>
+                      <span className="muted" style={{ display: "block", fontSize: 12 }}>{ago(f.updated_at)}</span>
+                    </span>
+                    <span style={{ width: 34, flexShrink: 0 }}><Poster m={{ id: f.tmdb_id, title: f.title, poster: f.poster }} width={34} /></span>
+                  </button>
+                </div>
               );
             })}
           </div>
@@ -824,7 +832,7 @@ type TopRow = { tmdb_id: number; title: string; year: string | null; poster: str
 
 export function TopHype() {
   const { cloud, user, open, showcase } = useHype();
-  const [type, setType] = useState<"movie" | "tv">("movie");
+  const [type, setType] = useKeep<"movie" | "tv">("top:type", "movie");
   const [data, setData] = useState<Record<string, TopRow[]>>({});
   useEffect(() => {
     if (!cloud || !user || showcase) return;

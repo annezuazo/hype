@@ -4,7 +4,7 @@ import { useHype } from "../store";
 import { I } from "./ui";
 import { Avatar } from "../screens/Social";
 
-export type Person = { id: string; name: string; hue: number; avatar?: string | null };
+export type Person = { id: string; name: string; hue: number; avatar?: string | null; is_private?: boolean };
 
 /** Busca gente de HYPE por su nombre (sin contarte a ti) */
 export function usePeopleSearch(q: string) {
@@ -65,16 +65,49 @@ export function SearchBox({ value, onChange, placeholder, autoFocus }: { value: 
   );
 }
 
-export function PersonRow({ p, right, sub }: { p: Person; right?: ReactNode; sub?: string }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 56, borderBottom: "1px solid var(--line)" }}>
+export function PersonRow({ p, right, sub, noOpen }: { p: Person; right?: ReactNode; sub?: string; noOpen?: boolean }) {
+  const { openUser } = useHype();
+  const inner = (
+    <>
       <Avatar name={p.name} hue={p.hue} src={p.avatar} size={38} />
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", font: "800 14.5px var(--sans)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
         {sub && <span className="muted" style={{ display: "block", fontSize: 12 }}>{sub}</span>}
       </span>
+    </>
+  );
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 56, borderBottom: "1px solid var(--line)" }}>
+      {noOpen ? inner : <button className="tap" onClick={() => openUser(p.id)} aria-label={tr("Ver el perfil de {0}", p.name)} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, color: "var(--ink)", textAlign: "left", minHeight: 56 }}>{inner}</button>}
       {right}
     </div>
+  );
+}
+
+/** Seguir · Siguiendo ✓ · Pedir seguirle · Solicitud enviada (perfiles privados) */
+export function FollowButton({ id, isPrivate, big, small }: { id: string; isPrivate?: boolean; big?: boolean; small?: boolean }) {
+  const { following, sentRequests, follow, unfollow, cancelRequest, notify, user } = useHype();
+  const [busy, setBusy] = useState(false);
+  if (!user || id === user.id) return null;
+  const on = following.includes(id), asked = !on && sentRequests.includes(id);
+  const label = on ? tr("Siguiendo ✓") : asked ? (big ? tr("Solicitud enviada · Cancelar") : tr("Solicitado")) : isPrivate ? (big ? tr("Pedir seguirle") : tr("Pedir")) : tr("Seguir");
+  const act = async () => {
+    if (busy) return;
+    setBusy(true);
+    if (on) await unfollow(id);
+    else if (asked) await cancelRequest(id);
+    else {
+      const r = await follow(id);
+      if (r === "requested") notify({ title: tr("Solicitud enviada"), text: tr("Te avisamos al móvil en cuanto la acepte.") });
+      else if (!r) notify({ title: tr("No se ha podido"), text: tr("Prueba otra vez.") });
+    }
+    setBusy(false);
+  };
+  const filled = !on && !asked;
+  if (big) return <button className={`tap btn ${filled ? "primary" : "ghost"}`} onClick={act} disabled={busy} style={{ minHeight: 48 }}>{label}</button>;
+  return (
+    <button className="tap" onClick={act} disabled={busy} aria-pressed={on}
+      style={{ flexShrink: 0, minHeight: small ? 32 : 34, padding: "0 14px", borderRadius: 999, font: "800 12.5px var(--sans)", whiteSpace: "nowrap", background: filled ? "var(--ink)" : "transparent", color: filled ? "var(--bg)" : "var(--ink)", border: filled ? 0 : "1px solid var(--line)" }}>{label}</button>
   );
 }
 

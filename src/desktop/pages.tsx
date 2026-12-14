@@ -10,7 +10,9 @@ import { FiltersPanel } from "../screens/Home";
 import { HypePeopleRow, PeopleRow } from "../screens/Descubrir";
 import { I, Poster, ProviderBadge } from "../components/ui";
 import { Avatar, GENRE_NAME } from "../screens/Social";
-import { PeoplePicker, PersonRow, usePeopleSearch, useFriends, type Person } from "../components/People";
+import { PeoplePicker, PersonRow, usePeopleSearch, useFriends, type Person, FollowButton } from "../components/People";
+import { PrivacyPicker } from "../screens/Tu";
+import { AddHere } from "../screens/Listas";
 import { Avisos, fullDay, monthKey, monthName, nextMonth } from "../screens/Agenda";
 import { dayLabel, myAgenda, today, type AgendaItem } from "../lib/agenda";
 import { disablePush, enablePush, pushState, sendTestPush, type PushState } from "../lib/push";
@@ -271,6 +273,7 @@ export function DeskLista() {
   const [tab, setTab] = useState<"pend" | "vistas">("pend");
   const [pick, setPick] = useState<Item | null>(null);
   const [adding, setAdding] = useState(false);
+  const [finding, setFinding] = useState(false);
   const [where, setWhere] = useState<Record<string, Provider | null>>({});
   const load = useCallback(async () => {
     if (!cloud || !listId) return;
@@ -316,6 +319,7 @@ export function DeskLista() {
               <button className="tap d-btn ghost sm" onClick={share} style={{ flex: 1 }}><span style={{ width: 16, height: 16, display: "grid" }}>{I.share}</span>{tr("Copiar enlace")}</button>
               <button className="tap d-btn ghost sm" onClick={() => setAdding(true)} style={{ flex: 1 }}><span style={{ width: 16, height: 16, display: "grid" }}>{I.search}</span>{tr("Añadir gente")}</button>
             </div>
+            <button className="tap d-btn fire sm" onClick={() => setFinding(true)}>{tr("+ Añadir a la lista")}</button>
           </div>
           <div className="d-box" style={{ background: "linear-gradient(140deg, rgba(255,90,31,.25), rgba(255,90,31,.05))", borderColor: "rgba(255,90,31,.35)" }}>
             <h3 style={{ margin: 0, font: "800 17px var(--display)" }}>{tr("¿No os decidís?")}</h3>
@@ -366,6 +370,13 @@ export function DeskLista() {
           )}
         </section>
       </div>
+      {finding && list && (
+        <div className="d-modal d-modal-center" onClick={() => { setFinding(false); load(); }}>
+          <div className="d-panel app" style={{ width: 480, height: 640, position: "relative" }} onClick={e => e.stopPropagation()}>
+            <AddHere listId={list.id} listName={list.name} have={(items ?? []).map(i => `${i.media_type}-${i.tmdb_id}`)} onClose={() => { setFinding(false); load(); }} />
+          </div>
+        </div>
+      )}
       {adding && (
         <div className="d-modal d-modal-center" onClick={() => setAdding(false)}>
           <div className="d-panel app" style={{ width: 480, height: 640 }} onClick={e => e.stopPropagation()}>
@@ -477,7 +488,7 @@ export function InboxPop({ onClose }: { onClose: () => void }) {
 // ─── Tú: perfil y ajustes ───────────────────────────────────────────────────
 export function DeskTu() {
   const h = useHype();
-  const { user, publicName, avatar, watched, following, myPlatforms, platformNames, go, open, cloud, notify, resetAll, deleteAccount, resetPassword, accessToken, follow, unfollow } = h;
+  const { user, publicName, avatar, watched, following, unfollow, myPlatforms, platformNames, go, open, cloud, notify, resetAll, deleteAccount, resetPassword, accessToken } = h;
   const [tab, setTab] = useState<"vistos" | "gustos" | "amigos" | "ajustes">("vistos");
   const items = useMemo(() => Object.values(watched).sort((a, b) => b.at - a.at), [watched]);
   const name = publicName ?? user?.email?.split("@")[0] ?? tr("Tú");
@@ -575,8 +586,8 @@ export function DeskTu() {
                 <h3 className="d-h3">{tr("Buscar gente")}</h3>
                 <div className="d-bigsearch sm"><span style={{ width: 18, height: 18, display: "grid", color: "var(--low)" }}>{I.search}</span><input value={q} onChange={e => setQ(e.target.value)} placeholder={tr("Nombre o correo de tu amigo…")} aria-label={tr("Buscar gente")} /></div>
                 {q.trim().length >= 2 && (found === null ? <div className="skel" style={{ height: 100 }} /> : !found.length ? <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>{q.includes("@") ? tr("No hay ninguna cuenta con ese correo.") : tr("No hay nadie que se llame «{0}». Si ya tiene cuenta, prueba con su correo exacto.", q.trim())}</p> : found.map(p => {
-                  const on = following.includes(p.id);
-                  return <PersonRow key={p.id} p={p} right={<button className="tap" onClick={() => (on ? unfollow(p.id) : follow(p.id))} style={{ minHeight: 34, padding: "0 14px", borderRadius: 999, font: "800 12.5px var(--sans)", background: on ? "var(--raised)" : "var(--flame-deep)", color: "#fff" }}>{on ? tr("Siguiendo") : tr("Seguir")}</button>} />;
+
+                  return <PersonRow key={p.id} p={p} right={<FollowButton id={p.id} isPrivate={p.is_private} />} />;
                 }))}
                 <div style={{ display: "flex", gap: 8 }}>
                   <button className="tap d-btn ghost sm" onClick={invite} style={{ flex: 1, justifyContent: "center" }}>{tr("Copiar mi enlace")}</button>
@@ -608,6 +619,10 @@ export function DeskTu() {
 
           {tab === "ajustes" && (
             <div className="d-two">
+              <div className="d-box">
+                <h3 className="d-h3">{tr("Privacidad")}</h3>
+                <PrivacyPicker />
+              </div>
               <div className="d-box">
                 <h3 className="d-h3">{tr("Idioma")}</h3>
                 <div role="radiogroup" aria-label={tr("Idioma")} style={{ display: "grid", gap: 8 }}>

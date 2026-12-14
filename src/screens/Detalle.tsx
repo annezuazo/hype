@@ -53,7 +53,6 @@ export function Detalle() {
   const [playing, setPlaying] = useState(false);
   const [sound, setSound] = useState(false);
   const video = useRef<HTMLIFrameElement>(null);
-  const quiet = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const hype = useHypeScore(current, refresh);
 
   useEffect(() => {
@@ -65,10 +64,10 @@ export function Detalle() {
   }, [current]);
 
   useEffect(() => {
-    if (!d?.trailer || showcase || quiet) return;
+    if (!d?.trailer || showcase) return;
     const t = setTimeout(() => setPlaying(true), 1200);
     return () => clearTimeout(t);
-  }, [d?.trailer, showcase, quiet]);
+  }, [d?.trailer, showcase]);
   const toggleSound = () => {
     const on = !sound;
     video.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: on ? "unMute" : "mute", args: [] }), "*");

@@ -22,8 +22,8 @@ export function radarStatus(item: RadarItem, stream: Provider[] | undefined, min
 }
 
 export function Inicio() {
-  const { go, radar, avail, myPlatforms, checkRadar, open, showcase, inbox, addInbox, progress, watched } = useHype();
-  const unread = inbox.filter(x => !x.read).length;
+  const { go, radar, avail, myPlatforms, checkRadar, open, showcase, inbox, requests, addInbox, progress, watched } = useHype();
+  const unread = inbox.filter(x => !x.read).length + requests.length;
   const [trend, setTrend] = useState<Media[] | null>(null);
   const [mine, setMine] = useState<Media[] | null>(null);
   const [movies, setMovies] = useState<Media[] | null>(null);

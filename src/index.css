@@ -127,9 +127,7 @@ input, button { font: inherit; color: inherit; }
 .a-glow { animation: rise .8s cubic-bezier(.2, .8, .2, 1) both; }
 .live { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-}
+/* «Reducir movimiento» en el móvil: solo quitamos lo que mueve mucho (muro de portadas, zoom de entrada); el resto se queda */
 
 /* Avisos dentro de la app (abajo) */
 .toast-pill { position: absolute; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 40px); width: max-content; padding: 10px 16px 10px 10px; border-radius: 22px; background: #fff3ec; color: #1c100b; box-shadow: 0 14px 30px rgba(0, 0, 0, .45); animation: pill-in .45s cubic-bezier(.2, 1.3, .4, 1); }
@@ -140,7 +138,6 @@ input, button { font: inherit; color: inherit; }
 @keyframes pill-in { from { opacity: 0; transform: translate(-50%, 16px) scale(.96); } }
 @keyframes card-in { from { opacity: 0; transform: translateY(30px); } }
 @keyframes toast-time { to { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .toast-pill, .toast-card { animation: none; } .toast-time { animation: none; display: none; } }
 
 /* Wrapped: historias con movimiento */
 .wr-bar { display: block; height: 100%; width: 100%; background: #fff; transform-origin: left; animation: wr-bar linear both; }
@@ -155,10 +152,7 @@ input, button { font: inherit; color: inherit; }
 .wr-flames { position: absolute; inset: 0; pointer-events: none; color: rgba(255, 243, 236, .12); z-index: 0; }
 .wr-flames svg { position: absolute; bottom: -60px; animation: wr-float linear infinite both; }
 @keyframes wr-float { from { transform: translateY(0) rotate(-8deg); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { transform: translateY(-110vh) rotate(8deg); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .wr-in, .wr-pop, .wr-slide, .wr-grow { animation: none; }
-  .wr-flames { display: none; }
-}
+
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .trailer-in { animation: rise .35s cubic-bezier(.2, .8, .2, 1) both; }
 /* Tráiler de fondo en la ficha */
@@ -170,7 +164,7 @@ input, button { font: inherit; color: inherit; }
 /* ¿Qué vemos?: la siguiente carta sube desde el montón */
 .card-in { animation: card-in-stack .38s cubic-bezier(.2, .9, .3, 1.15) backwards; }
 @keyframes card-in-stack { from { transform: scale(.9) translateY(14px) rotate(-3deg); opacity: .4; } }
-@media (prefers-reduced-motion: reduce) { .card-in { animation: none; } }
+
 /* ¿Con quién lo ves?: portadas detrás de «Solo yo» y caras detrás de «En grupo» */
 .qv-wall { position: absolute; inset: -30px -30px auto auto; width: 120%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; transform: rotate(-8deg); opacity: .5; }
 .qv-wall img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; }
@@ -182,7 +176,7 @@ input, button { font: inherit; color: inherit; }
 .qv-face-ph { display: block; width: 58px; height: 58px; border-radius: 50%; background: linear-gradient(135deg, #4b3a8a, #1d1411); }
 .wr-bar-v { transform-origin: bottom; animation: wr-grow-v .9s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes wr-grow-v { from { transform: scaleY(0); } }
-@media (prefers-reduced-motion: reduce) { .wr-bar-v { animation: none; } }
+
 
 /* ── Muro de portadas (login) ─────────────────────────────────────────── */
 .pw { position: absolute; inset: -60px; display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 16px; transform: rotate(-8deg) scale(1.15); opacity: .85; pointer-events: none; }

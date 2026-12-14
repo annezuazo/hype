@@ -81,5 +81,58 @@ export default async function handler(req, res) {
   }
   if (rems?.length) await db.from("reminders").update({ sent: true }).eq("date", day).eq("sent", false);
 
-  return res.status(200).json({ titles: titles.length, checked: providers.size, rows: updated, users_with_news: arrivals.size, sent, reminded });
+  // «Mañana se estrena»: capítulos nuevos de lo que sigues y estrenos de lo que tienes en el radar
+  let tomorrowSent = 0;
+  try { tomorrowSent = canPush ? await tomorrowPush(db, rows, day) : 0; } catch (e) { console.error("mañana", e); }
+
+  return res.status(200).json({ titles: titles.length, checked: providers.size, rows: updated, users_with_news: arrivals.size, sent, reminded, tomorrow: tomorrowSent });
 }
+
+const TMDB = "https://api.themoviedb.org/3/";
+const tmdb = async path => {
+  const r = await fetch(`${TMDB}${path}`, { headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, Accept: "application/json" } });
+  if (!r.ok) throw new Error(`tmdb ${r.status}`);
+  return r.json();
+};
+const addDay = (d, n) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+
+export async function tomorrowPush(db, radarRows, today, push = pushToUser) {
+  const tomorrow = addDay(today, 1);
+  const { data: prog } = await db.from("progress").select("user_id, tmdb_id").limit(5000);
+  // Quién espera qué: series que vas siguiendo + todo lo del radar
+  const wants = new Map(); // "tv:123" → Set(user)
+  const titleOf = new Map();
+  const add = (k, u, title) => { if (!wants.has(k)) wants.set(k, new Set()); wants.get(k).add(u); if (title) titleOf.set(k, title); };
+  for (const r of radarRows ?? []) add(`${r.media_type}:${r.tmdb_id}`, r.user_id, r.title);
+  for (const p of prog ?? []) add(`tv:${p.tmdb_id}`, p.user_id);
+  const keys = [...wants.keys()].slice(0, 300);
+  const news = new Map(); // "tv:123" → texto
+  for (let i = 0; i < keys.length; i += PARALLEL) {
+    await Promise.all(keys.slice(i, i + PARALLEL).map(async k => {
+      const [type, id] = k.split(":");
+      try {
+        if (type === "tv") {
+          const d = await tmdb(`tv/${id}?language=es-ES`);
+          const ep = d.next_episode_to_air;
+          const name = d.name || titleOf.get(k) || "";
+          if (ep?.air_date === tomorrow) news.set(k, ep.episode_number === 1 ? `Vuelve «${name}» con la temporada ${ep.season_number}` : `Nuevo capítulo de «${name}» (T${ep.season_number} · E${ep.episode_number})`);
+          else if (d.first_air_date === tomorrow) news.set(k, `Se estrena «${name}»`);
+        } else {
+          const d = await tmdb(`movie/${id}?language=es-ES&append_to_response=release_dates`);
+          const es = (d.release_dates?.results ?? []).find(x => x.iso_3166_1 === "ES");
+          const hit = (es?.release_dates ?? []).some(x => [3, 4, 6].includes(x.type) && String(x.release_date).slice(0, 10) === tomorrow);
+          if (hit) news.set(k, `Se estrena «${d.title || titleOf.get(k) || ""}»`);
+        }
+      } catch { /* se mira mañana */ }
+    }));
+  }
+  const byUser = new Map();
+  for (const [k, text] of news) for (const u of wants.get(k) ?? []) { if (!byUser.has(u)) byUser.set(u, []); byUser.get(u).push(text); }
+  let sent = 0;
+  for (const [userId, list] of byUser) {
+    const body = list.length === 1 ? `${list[0]}.` : `${list[0]} y ${list.length - 1} más.`;
+    try { sent += (await push(db, userId, { title: "Mañana se estrena 🔥", body, url: "/?ir=avisos", tag: `hype-manana-${tomorrow}` })).sent; } catch (e) { console.error(e); }
+  }
+  return sent;
+}
+

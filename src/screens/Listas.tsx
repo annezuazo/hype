@@ -1,11 +1,11 @@
 import { tr } from "../i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { whereToWatch } from "../api";
-import { useHype } from "../store";
+import { search, trending, whereToWatch } from "../api";
+import { useHype, useKeep } from "../store";
 import type { Media, Provider } from "../types";
 import { Header, I, Poster, ProviderBadge } from "../components/ui";
 import { Avatar, Circle } from "./Social";
-import { PeoplePicker } from "../components/People";
+import { PeoplePicker, SearchBox, Sheet } from "../components/People";
 
 /** Fila que se desliza a la izquierda para dejar ver «Borrar» (o «Salir»). Deslizar del todo la borra. */
 function SwipeRow({ label, onDelete, children }: { label: string; onDelete: () => void; children: React.ReactNode }) {
@@ -202,16 +202,17 @@ export function Listas() {
 // ─── Una lista ──────────────────────────────────────────────────────────────
 
 export function Lista() {
-  const { cloud, user, listId, open, notify, back, myPlatforms, go, seenLocal } = useHype();
+  const { cloud, user, listId, open, notify, back, myPlatforms, seenLocal } = useHype();
   const [list, setList] = useState<{ id: string; name: string; owner: string } | null>(null);
   const [items, setItems] = useState<Item[] | null>(null);
   const [members, setMembers] = useState<string[]>([]);
   const [P, setP] = useState<Map<string, Person>>(new Map());
-  const [tab, setTab] = useState<"pend" | "vistas">("pend");
+  const [tab, setTab] = useKeep<"pend" | "vistas">(`lista:${listId}`, "pend");
   const [where, setWhere] = useState<Record<string, Provider | null>>({});
   const [pick, setPick] = useState<number | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [finding, setFinding] = useState(false);
 
   const load = useCallback(async () => {
     if (!cloud || !listId) return;
@@ -327,7 +328,8 @@ export function Lista() {
           );
         })}
 
-        <button className="tap" onClick={() => go("buscar")} style={{ display: "block", width: "100%", textAlign: "center", minHeight: 48, marginTop: 14, borderRadius: 16, border: "1px dashed rgba(255,243,236,.25)", color: "var(--ink)", font: "800 14px var(--sans)" }}>{tr("+ Añadir a la lista")}</button>
+        <button className="tap" onClick={() => setFinding(true)} style={{ display: "block", width: "100%", textAlign: "center", minHeight: 48, marginTop: 14, borderRadius: 16, border: "1px dashed rgba(255,243,236,.25)", color: "var(--ink)", font: "800 14px var(--sans)" }}>{tr("+ Añadir a la lista")}</button>
+        {finding && <AddHere listId={list.id} listName={list.name} have={(items ?? []).map(i => `${i.media_type}-${i.tmdb_id}`)} onClose={() => { setFinding(false); load(); }} />}
         {adding && (
           <PeoplePicker title={tr("Añadir a «{0}»", list.name)} multi exclude={members} confirmLabel={tr("Añadir a la lista")} onClose={() => setAdding(false)}
             onDone={async ps => {
@@ -342,6 +344,49 @@ export function Lista() {
         </button>
       </div>
     </div>
+  );
+}
+
+/** Dentro de una lista: buscas, tocas y entra directamente en esta lista */
+export function AddHere({ listId, listName, have, onClose }: { listId: string; listName: string; have: string[]; onClose: () => void }) {
+  const { cloud, notify } = useHype();
+  const [q, setQ] = useState("");
+  const [res, setRes] = useState<Media[] | null>(null);
+  const [added, setAdded] = useState<string[]>(have);
+  useEffect(() => {
+    const term = q.trim();
+    let ok = true;
+    const t = setTimeout(() => { (term.length >= 2 ? search(term) : trending("all")).then(r => ok && setRes(r.slice(0, 30))).catch(() => ok && setRes([])); }, term ? 300 : 0);
+    return () => { ok = false; clearTimeout(t); };
+  }, [q]);
+  const add = async (m: Media) => {
+    const k = `${m.type}-${m.id}`;
+    if (!cloud || added.includes(k)) return;
+    setAdded(a => [...a, k]);
+    const { error } = await cloud.from("list_items").insert({ list_id: listId, tmdb_id: m.id, media_type: m.type, title: m.title, year: m.year ?? null, poster: m.poster ?? null });
+    if (error && error.code !== "23505") { setAdded(a => a.filter(x => x !== k)); notify({ title: tr("No se ha podido añadir"), text: tr("Prueba otra vez.") }); }
+  };
+  return (
+    <Sheet title={tr("Añadir a «{0}»", listName)} onClose={onClose} footer={<button className="tap btn primary" onClick={onClose}>{tr("Hecho")}</button>}>
+      <SearchBox value={q} onChange={setQ} placeholder={tr("Buscar una serie o peli")} />
+      {!q.trim() && <div className="label" style={{ margin: "16px 0 4px" }}>{tr("Tendencias")}</div>}
+      <div style={{ marginTop: 8 }}>
+        {res === null ? <div className="skel" style={{ height: 160 }} /> : !res.length ? <p className="muted" style={{ fontSize: 14 }}>{tr("No hemos encontrado nada")}</p> : res.map(m => {
+          const on = added.includes(`${m.type}-${m.id}`);
+          return (
+            <button key={`${m.type}-${m.id}`} className="tap" onClick={() => add(m)} aria-pressed={on} aria-label={on ? tr("{0} ya está en la lista", m.title) : tr("Añadir {0} a la lista", m.title)}
+              style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "8px 0", borderBottom: "1px solid var(--line)", color: "var(--ink)", textAlign: "left" }}>
+              <span style={{ width: 40, flexShrink: 0 }}><Poster m={m} width={40} /></span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <b style={{ display: "block", font: "800 14px var(--sans)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.title}</b>
+                <span className="muted" style={{ fontSize: 12 }}>{m.type === "movie" ? tr("Peli") : tr("Serie")}{m.year ? ` · ${m.year}` : ""}</span>
+              </span>
+              <span aria-hidden style={{ width: 32, height: 32, flexShrink: 0, borderRadius: "50%", display: "grid", placeItems: "center", background: on ? "var(--flash)" : "transparent", border: on ? 0 : "1px solid var(--line)", color: on ? "var(--on-flash)" : "var(--ink)", font: "900 15px var(--sans)" }}>{on ? "✓" : "+"}</span>
+            </button>
+          );
+        })}
+      </div>
+    </Sheet>
   );
 }
 

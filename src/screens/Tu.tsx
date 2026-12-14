@@ -2,7 +2,8 @@ import { LANG, LANGS, setLang, tr, fmtDate } from "../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { hasLogos, platforms as loadPlatforms } from "../api";
 import { enablePush, disablePush, pushState, sendTestPush, type PushState } from "../lib/push";
-import { keyOf, useHype } from "../store";
+import { keyOf, setKeep, useHype, useKeep } from "../store";
+import { SeenOrReviews } from "./Usuario";
 import type { MediaType, WatchedItem } from "../types";
 import { Header, I, Poster, ProviderBadge } from "../components/ui";
 import { install, isIOS, isStandalone } from "../notify";
@@ -142,8 +143,8 @@ function TuBase({ part }: { part: "perfil" | "ajustes" }) {
           {account && <button className="tap" onClick={() => go("perfil")} style={{ minHeight: 40, padding: "0 14px", borderRadius: 999, border: "1px solid var(--line)", color: "var(--ink)", font: "800 12.5px var(--sans)" }}>{tr("Editar")}</button>}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 16 }}>
-          {stat(items.length, tr("Vistos"), () => go("vistos"))}
-          {stat(reviews.length, tr("Opiniones"), () => go("vistos"))}
+          {stat(items.length, tr("Vistos"), () => { setKeep("vistos:op", false); go("vistos"); })}
+          {stat(reviews.length, tr("Opiniones"), () => { setKeep("vistos:op", true); go("vistos"); })}
           {stat(following.length, tr("Amigos"), () => go("amigos"))}
         </div>
 
@@ -176,7 +177,7 @@ function TuBase({ part }: { part: "perfil" | "ajustes" }) {
         {!genres.length && <div className="muted" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{tr("Marca lo que ves y aquí saldrán tus géneros.")}</div>}
 
         {/* Lo que has visto */}
-        <SectionTitle action={items.length > 0 && <button className="tap" onClick={() => go("vistos")} style={{ font: "800 13px var(--sans)", color: "var(--fire-2)" }}>{tr("Ver todo")}</button>}>
+        <SectionTitle action={items.length > 0 && <button className="tap" onClick={() => { setKeep("vistos:op", false); go("vistos"); }} style={{ font: "800 13px var(--sans)", color: "var(--fire-2)" }}>{tr("Ver todo")}</button>}>
           {tr("Lo que has visto")}{items.length ? ` · ${items.length}` : ""}
         </SectionTitle>
         {items.length === 0 ? (
@@ -206,6 +207,10 @@ function TuBase({ part }: { part: "perfil" | "ajustes" }) {
 
       </>}
       {part === "ajustes" && <>
+        {h.cloud && h.user && <>
+          <SectionTitle>{tr("Privacidad")}</SectionTitle>
+          <PrivacyPicker />
+        </>}
         {/* General */}
         <SectionTitle>{tr("General")}</SectionTitle>
         <div style={{ ...box, marginBottom: 10 }}>
@@ -296,6 +301,38 @@ function TuBase({ part }: { part: "perfil" | "ajustes" }) {
 const GEAR = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>;
 const GLOBE = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" /></svg>;
 
+/** Perfil público o privado */
+export function PrivacyPicker() {
+  const { isPrivate, setPrivate, requests, notify, go } = useHype();
+  const pick = async (p: boolean) => {
+    if (p === isPrivate) return;
+    const ok = await setPrivate(p);
+    notify(ok ? { title: p ? tr("Tu perfil ahora es privado") : tr("Tu perfil ahora es público"), text: p ? tr("Para seguirte te tendrán que mandar una solicitud.") : tr("Las solicitudes pendientes se han aceptado.") } : { title: tr("No se ha podido cambiar"), text: tr("Falta un paso en la base de datos: privacidad.sql.") });
+  };
+  const opt = (p: boolean, icon: JSX.Element, t: string, sub: string) => {
+    const on = isPrivate === p;
+    return (
+      <button className="tap" role="radio" aria-checked={on} onClick={() => pick(p)}
+        style={{ display: "flex", gap: 12, padding: 14, borderRadius: 18, textAlign: "left", color: "var(--ink)", background: on ? "var(--raised)" : "var(--card)", border: on ? "2px solid var(--ink)" : "1px solid var(--line)" }}>
+        <span aria-hidden style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 12, display: "grid", placeItems: "center", background: on ? "var(--flame-deep)" : "var(--raised)" }}>{icon}</span>
+        <span style={{ flex: 1 }}><b style={{ display: "block", font: "800 15px var(--sans)" }}>{t}</b><span className="muted" style={{ display: "block", fontSize: 12.5, lineHeight: 1.45, marginTop: 3 }}>{sub}</span></span>
+        <span aria-hidden style={{ width: 24, height: 24, flexShrink: 0, borderRadius: "50%", display: "grid", placeItems: "center", background: on ? "var(--flash)" : "transparent", border: on ? 0 : "2px solid var(--line)", color: "var(--on-flash)", font: "900 12px var(--sans)" }}>{on ? "✓" : ""}</span>
+      </button>
+    );
+  };
+  return (
+    <div role="radiogroup" aria-label={tr("Privacidad")} style={{ display: "grid", gap: 10, marginBottom: 10 }}>
+      {opt(false, <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" /></svg>, tr("Perfil público"), tr("Cualquiera puede seguirte sin pedir permiso y ver lo que ves y tus opiniones."))}
+      {opt(true, <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>, tr("Perfil privado"), tr("Para seguirte te tienen que mandar una solicitud. Solo quien aceptes ve lo que ves y tus opiniones; en las fichas, tus opiniones salen como «Alguien de HYPE»."))}
+      {requests.length > 0 && (
+        <button className="tap" onClick={() => go("avisos")} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 50, padding: "0 14px", borderRadius: 16, background: "var(--card)", border: "1px solid var(--line)", color: "var(--ink)", font: "800 14.5px var(--sans)" }}>
+          {tr("Solicitudes pendientes")}<span style={{ minWidth: 24, padding: "2px 8px", borderRadius: 999, background: "var(--fire)", color: "#fff", font: "800 12px var(--sans)" }}>{requests.length}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Elegir idioma: cambia toda la app (se recarga) */
 export function LangSheet({ onClose }: { onClose: () => void }) {
   return (
@@ -327,7 +364,8 @@ export function LangSheet({ onClose }: { onClose: () => void }) {
 
 export function Vistos() {
   const { watched, open } = useHype();
-  const [tab, setTab] = useState<"todo" | MediaType>("todo");
+  const [tab, setTab] = useKeep<"todo" | MediaType>("vistos:tab", "todo");
+  const [op] = useKeep("vistos:op", false);
   const [best, setBest] = useState(false);
   const all = useMemo(() => Object.values(watched), [watched]);
   const list = all.filter(w => tab === "todo" || w.type === tab).sort((a, b) => (best ? (b.rating ?? 0) - (a.rating ?? 0) || b.at - a.at : b.at - a.at));
@@ -344,7 +382,7 @@ export function Vistos() {
     <div className="screen">
       <header style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 20px 6px", flexShrink: 0 }}>
         <BackBtn />
-        <h1 style={{ margin: 0, font: "800 22px var(--display)", letterSpacing: "-.04em" }}>{tr("Lo que has visto")}</h1>
+        <h1 style={{ margin: 0, font: "800 22px var(--display)", letterSpacing: "-.04em" }}>{op ? tr("Tus opiniones") : tr("Lo que has visto")}</h1>
       </header>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 20px 12px", flexShrink: 0 }}>
         <div role="group" aria-label={tr("Filtrar")} style={{ display: "flex", gap: 6 }}>
@@ -355,7 +393,7 @@ export function Vistos() {
         <button className="tap" onClick={() => setBest(b => !b)} style={{ minHeight: 38, color: "var(--fire-2)", font: "800 12.5px var(--sans)", whiteSpace: "nowrap" }}>{best ? tr("Mejor nota") : tr("Más recientes")} ▾</button>
       </div>
       <div className="scroll" style={{ paddingBottom: 20 }}>
-        {list.length === 0 ? (
+        {op ? <div className="pad"><SeenOrReviews items={[...list].sort((a, b) => b.at - a.at)} mode="opiniones" /></div> : list.length === 0 ? (
           <div className="pad muted" style={{ fontSize: 14, lineHeight: 1.5, paddingTop: 20 }}>{tr("Aún no has marcado nada como visto. En cada ficha tienes el botón «¿La has visto? Márcala».")}</div>
         ) : groups.map(g => (
           <section key={g.label} style={{ marginBottom: 18 }}>

@@ -3,7 +3,7 @@ import { tr } from "../i18n";
 // En el móvil no se usa nunca.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IMG, cleanProviders, details, discover, providerLink, trending } from "../api";
-import { keyOf, useHype } from "../store";
+import { keyOf, pendingScroll, restoreScroll, useHype } from "../store";
 import type { Detail, Media, MediaType, Screen } from "../types";
 import { shuffle } from "../util";
 import { Banner, I, Logo, ProviderBadge } from "../components/ui";
@@ -56,7 +56,7 @@ function DeskInicio() {
     details(pick.type, pick.id).then(setHero).catch(() => {});
   }, [radar, avail, trend]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!hero?.trailer || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!hero?.trailer) return;
     const t = setTimeout(() => setPlaying(true), 2000);
     return () => clearTimeout(t);
   }, [hero?.trailer]);
@@ -345,8 +345,8 @@ function Intro() {
 
 // ─── Barra de arriba ────────────────────────────────────────────────────────
 function TopNav({ base }: { base: Screen }) {
-  const { tab, go, inbox, avatar, publicName, user } = useHype();
-  const unread = inbox.filter(x => !x.read).length;
+  const { tab, go, inbox, requests, avatar, publicName, user } = useHype();
+  const unread = inbox.filter(x => !x.read).length + requests.length;
   const [solid, setSolid] = useState(false);
   useEffect(() => { const s = () => setSolid(scrollY > 40); addEventListener("scroll", s); return () => removeEventListener("scroll", s); }, []);
   const name = publicName ?? user?.email?.split("@")[0] ?? tr("Tú");
@@ -376,7 +376,8 @@ export function DesktopApp() {
   const baseRef = useRef<Screen>("inicio");
   if (PAGES.includes(screen)) baseRef.current = screen;
   const base = baseRef.current;
-  useEffect(() => { if (PAGES.includes(screen)) scrollTo(0, 0); }, [screen]);
+  // Al cambiar de página: arriba; al volver atrás (o cerrar una ventanita): donde estabas
+  useEffect(() => { if (PAGES.includes(screen)) restoreScroll(); else pendingScroll.v = null; }, [screen]);
 
   if (!authReady) return <div className="d-splash"><Logo size={56} /></div>;
   const needsAuth = (AUTH.includes(screen) && !(screen === "plataformas" && onboarded)) || (isCloud && !user) || !onboarded;

@@ -2,11 +2,11 @@ import { tr, fmtDate } from "../i18n";
 // Descubrir más: «Porque te gustó…», parecidas, gente (actores y directores) y «Recuérdamelo»
 import { useEffect, useMemo, useState } from "react";
 import { IMG, person, recommendations, searchPeople, type PersonDetail, type PersonHit } from "../api";
-import { keyOf, useHype } from "../store";
+import { keyOf, useHype, useKeep } from "../store";
 import type { Detail, Media } from "../types";
 import { Header, I, MediaCard, Section, SkelRow } from "../components/ui";
 import { today } from "../lib/agenda";
-import { usePeopleSearch } from "../components/People";
+import { usePeopleSearch, FollowButton } from "../components/People";
 import { Avatar } from "./Social";
 
 /** Lo que más te ha gustado últimamente → sus recomendaciones */
@@ -116,7 +116,7 @@ export function Face({ src, name, size }: { src: string | null; name: string; si
 export function Persona() {
   const { personId } = useHype();
   const [p, setP] = useState<PersonDetail | null>(null);
-  const [tab, setTab] = useState<"acting" | "directing">("acting");
+  const [tab, setTab] = useKeep<"acting" | "directing">(`persona:${personId}`, "acting");
   const [more, setMore] = useState(false);
   useEffect(() => { setP(null); if (personId) person(personId).then(x => { setP(x); setTab(x.acting.length || !x.directing.length ? "acting" : "directing"); }).catch(() => {}); }, [personId]);
   const age = p?.birthday ? Math.floor((Date.now() - Date.parse(p.birthday)) / (365.25 * 864e5)) : null;
@@ -159,7 +159,7 @@ export function Persona() {
 
 /** Buscar: gente de HYPE (tus amigos) por su nombre o su correo */
 export function HypePeopleRow({ query }: { query: string }) {
-  const { following, follow, unfollow, user } = useHype();
+  const { user } = useHype();
   const found = usePeopleSearch(user ? query : "");
   if (!found?.length) return null;
   return (
@@ -167,13 +167,12 @@ export function HypePeopleRow({ query }: { query: string }) {
       <div className="label pad" style={{ marginBottom: 10 }}>{tr("En HYPE")}</div>
       <div className="hrow" style={{ gap: 14 }}>
         {found.map(p => {
-          const on = following.includes(p.id);
+
           return (
             <div key={p.id} style={{ width: 92, flexShrink: 0, display: "grid", justifyItems: "center", gap: 6, textAlign: "center" }}>
               <Avatar name={p.name} hue={p.hue} src={p.avatar} size={64} />
               <span style={{ font: "800 12.5px/1.2 var(--sans)" }}>{p.name}</span>
-              <button className="tap" onClick={() => (on ? unfollow(p.id) : follow(p.id))} aria-pressed={on}
-                style={{ minHeight: 30, padding: "0 12px", borderRadius: 999, font: "800 11.5px var(--sans)", background: on ? "var(--raised)" : "var(--flame-deep)", color: "#fff" }}>{on ? tr("Siguiendo") : tr("Seguir")}</button>
+              <FollowButton id={p.id} isPrivate={p.is_private} small />
             </div>
           );
         })}

@@ -25,5 +25,10 @@
       "path": "/api/check-radar",
       "schedule": "0 17 * * *"
     }
-  ]
+  ],
+  "functions": {
+    "api/check-radar.js": {
+      "maxDuration": 60
+    }
+  }
 }

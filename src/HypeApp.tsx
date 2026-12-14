@@ -1,4 +1,5 @@
-import { useHype } from "./store";
+import { useEffect } from "react";
+import { restoreScroll, useHype } from "./store";
 import type { Screen } from "./types";
 import { Banner, TAB_SCREENS, TabBar } from "./components/ui";
 import { Bienvenida, Cuenta, Plataformas } from "./screens/Onboarding";
@@ -11,6 +12,7 @@ import { Lista, Listas } from "./screens/Listas";
 import { Compensa } from "./screens/Compensa";
 import { Noche, NocheCrear } from "./screens/Noche";
 import { Persona } from "./screens/Descubrir";
+import { Usuario } from "./screens/Usuario";
 import { Amigos, Match, NamePrompt, Opiniones, Wrapped } from "./screens/Social";
 
 export const SCREENS: Record<Screen, () => JSX.Element | null> = {
@@ -38,11 +40,14 @@ export const SCREENS: Record<Screen, () => JSX.Element | null> = {
   wrapped: Wrapped,
   match: Match,
   amigos: Amigos,
+  usuario: Usuario,
 };
 
 export function HypeApp({ framed }: { framed: boolean }) {
-  const { screen, showcase, authReady } = useHype();
+  const { screen, showcase, authReady, current, listId, personId } = useHype();
   const Current = SCREENS[screen];
+  // Al cambiar de pantalla: arriba del todo, o donde estabas si has vuelto atrás
+  useEffect(() => { restoreScroll(); }, [screen, current?.id, listId, personId]);
   // Mientras comprobamos si hay sesión: solo el logo (así no asoma la bienvenida)
   if (!authReady) {
     return (
