@@ -769,10 +769,10 @@ export function Amigos() {
         {!searching && people.length > 0 && (
           <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 2 }}>
             {people.map(p => (
-              <span key={p.id} style={{ display: "grid", justifyItems: "center", gap: 6, width: 58, flexShrink: 0 }}>
+              <button key={p.id} className="tap" onClick={() => openUser(p.id)} aria-label={tr("Ver el perfil de {0}", p.name)} style={{ display: "grid", justifyItems: "center", gap: 6, width: 58, flexShrink: 0 }}>
                 <span style={{ padding: 3, borderRadius: "50%", background: "var(--flame)" }}><span style={{ display: "block", border: "3px solid var(--bg)", borderRadius: "50%" }}><Avatar name={p.name} hue={p.hue} src={p.avatar} size={46} /></span></span>
                 <span style={{ font: "700 11.5px var(--sans)", color: "var(--mid)", maxWidth: 58, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
-              </span>
+              </button>
             ))}
           </div>
         )}

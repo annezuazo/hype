@@ -159,7 +159,7 @@ export function Persona() {
 
 /** Buscar: gente de HYPE (tus amigos) por su nombre o su correo */
 export function HypePeopleRow({ query }: { query: string }) {
-  const { user } = useHype();
+  const { user, openUser } = useHype();
   const found = usePeopleSearch(user ? query : "");
   if (!found?.length) return null;
   return (
@@ -170,8 +170,10 @@ export function HypePeopleRow({ query }: { query: string }) {
 
           return (
             <div key={p.id} style={{ width: 92, flexShrink: 0, display: "grid", justifyItems: "center", gap: 6, textAlign: "center" }}>
-              <Avatar name={p.name} hue={p.hue} src={p.avatar} size={64} />
-              <span style={{ font: "800 12.5px/1.2 var(--sans)" }}>{p.name}</span>
+              <button className="tap" onClick={() => openUser(p.id)} aria-label={tr("Ver el perfil de {0}", p.name)} style={{ display: "grid", justifyItems: "center", gap: 6, color: "var(--ink)" }}>
+                <Avatar name={p.name} hue={p.hue} src={p.avatar} size={64} />
+                <span style={{ font: "800 12.5px/1.2 var(--sans)" }}>{p.name}</span>
+              </button>
               <FollowButton id={p.id} isPrivate={p.is_private} small />
             </div>
           );
